@@ -1,0 +1,150 @@
+.upcoming-meeting-glass {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    color-mix(in srgb, var(--color-primary) 9%, rgba(255, 255, 255, 0.24)) 52%,
+    rgba(255, 255, 255, 0.18) 100%
+  );
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  color: var(--color-text-main);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.22),
+    0 6px 20px -6px rgba(15, 23, 42, 0.12),
+    0 2px 6px -2px rgba(15, 23, 42, 0.06);
+}
+
+.upcoming-meeting-glass:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 38%, rgba(255, 255, 255, 0.78));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 24px -6px color-mix(in srgb, var(--color-primary) 18%, rgba(15, 23, 42, 0.12)),
+    0 2px 8px -2px rgba(15, 23, 42, 0.06);
+}
+
+.dark .upcoming-meeting-glass {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    color-mix(in srgb, var(--color-primary) 12%, rgba(255, 255, 255, 0.04)) 52%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 8px 24px -6px rgba(0, 0, 0, 0.42),
+    0 2px 8px -2px rgba(0, 0, 0, 0.24);
+}
+
+.dark .upcoming-meeting-glass:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 42%, rgba(255, 255, 255, 0.24));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 28px -6px color-mix(in srgb, var(--color-primary) 20%, rgba(0, 0, 0, 0.46)),
+    0 2px 8px -2px rgba(0, 0, 0, 0.28);
+}
+
+.upcoming-meeting-glass-urgent {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-warning) 16%, rgba(255, 255, 255, 0.34)) 0%,
+    color-mix(in srgb, var(--color-warning) 12%, rgba(255, 255, 255, 0.18)) 52%,
+    color-mix(in srgb, var(--color-warning) 16%, rgba(255, 255, 255, 0.14)) 100%
+  );
+  border-color: color-mix(in srgb, var(--color-warning) 46%, rgba(255, 255, 255, 0.65));
+  color: color-mix(in srgb, var(--color-warning) 75%, #78350f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 22px -6px color-mix(in srgb, var(--color-warning) 28%, rgba(15, 23, 42, 0.1)),
+    0 0 12px -4px color-mix(in srgb, var(--color-warning) 24%, transparent);
+}
+
+.upcoming-meeting-glass-urgent:hover {
+  border-color: color-mix(in srgb, var(--color-warning) 62%, rgba(255, 255, 255, 0.72));
+}
+
+.dark .upcoming-meeting-glass-urgent {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-warning) 16%, rgba(255, 255, 255, 0.05)) 0%,
+    color-mix(in srgb, var(--color-warning) 10%, rgba(255, 255, 255, 0.02)) 52%,
+    color-mix(in srgb, var(--color-warning) 16%, rgba(255, 255, 255, 0.02)) 100%
+  );
+  border-color: color-mix(in srgb, var(--color-warning) 44%, rgba(255, 255, 255, 0.16));
+  color: var(--color-warning);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 8px 26px -6px color-mix(in srgb, var(--color-warning) 24%, rgba(0, 0, 0, 0.45)),
+    0 0 14px -4px color-mix(in srgb, var(--color-warning) 22%, transparent);
+}
+
+.dark .upcoming-meeting-glass-urgent:hover {
+  border-color: color-mix(in srgb, var(--color-warning) 64%, rgba(255, 255, 255, 0.24));
+}
+
+.upcoming-meeting-chip-dismiss {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 24%, transparent);
+  color: var(--color-danger);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.upcoming-meeting-chip-dismiss:hover {
+  background: color-mix(in srgb, var(--color-danger) 22%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 42%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 0 12px -2px color-mix(in srgb, var(--color-danger) 30%, transparent);
+}
+
+.dark .upcoming-meeting-chip-dismiss {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 28%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.dark .upcoming-meeting-chip-dismiss:hover {
+  background: color-mix(in srgb, var(--color-danger) 24%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 48%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 14px -2px color-mix(in srgb, var(--color-danger) 34%, transparent);
+}
+
+.upcoming-meeting-chip-start {
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  color: var(--color-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.upcoming-meeting-chip-start:hover {
+  background: color-mix(in srgb, var(--color-primary) 28%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 48%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 12px -2px color-mix(in srgb, var(--color-primary) 32%, transparent);
+}
+
+.dark .upcoming-meeting-chip-start {
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 34%, transparent);
+  color: color-mix(in srgb, var(--color-primary) 80%, #ffffff);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dark .upcoming-meeting-chip-start:hover {
+  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 54%, transparent);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 14px -2px color-mix(in srgb, var(--color-primary) 38%, transparent);
+}

@@ -1,0 +1,99 @@
+:root {
+  color-scheme: light;
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-light: #eff6ff;
+
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f1f5f9;
+  --color-surface-variant: #f8fafc;
+  --color-border: #e2e8f0;
+  --color-border-subtle: #f1f5f9;
+
+  --color-text-main: #0f172a;
+  --color-text-muted: #64748b;
+  --color-text-inverse: #ffffff;
+
+  --color-danger: #ef4444;
+  --color-danger-hover: #dc2626;
+  --color-warning: #f59e0b;
+  --color-success: #10b981;
+  --color-info: #3b82f6;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-primary: #3b82f6;
+  --color-primary-hover: #60a5fa;
+  --color-primary-light: rgba(59, 130, 246, 0.15);
+
+  --color-bg: #090d16;
+  --color-surface: #111827;
+  --color-surface-hover: #1f2937;
+  --color-surface-variant: #1a2234;
+  --color-border: #1f293d;
+  --color-border-subtle: #172033;
+
+  --color-text-main: #f8fafc;
+  --color-text-muted: #94a3b8;
+  --color-text-inverse: #090d16;
+
+  --color-danger: #f87171;
+  --color-danger-hover: #ef4444;
+  --color-warning: #fbbf24;
+  --color-success: #34d399;
+  --color-info: #60a5fa;
+}
+
+:root[data-theme='graphite'] {
+  color-scheme: dark;
+
+  --color-primary: #636b78;
+  --color-primary-hover: #757f8f;
+  --color-primary-light: rgba(117, 127, 143, 0.18);
+
+  --color-bg: #121214;
+  --color-surface: #1b1b1e;
+  --color-surface-hover: #27272b;
+  --color-surface-variant: #212125;
+  --color-border: #2e2e33;
+  --color-border-subtle: #242429;
+
+  --color-text-main: #f3f3f5;
+  --color-text-muted: #9a9aa3;
+  --color-text-inverse: #121214;
+
+  --color-danger: #e56b6f;
+  --color-danger-hover: #d6555a;
+  --color-warning: #e5b567;
+  --color-success: #52b788;
+  --color-info: #7895b2;
+}
+
+:root[data-theme='catppuccin'] {
+  color-scheme: dark;
+
+  --color-primary: #9361e8;
+  --color-primary-hover: #a67bf2;
+  --color-primary-light: rgba(203, 166, 247, 0.16);
+
+  --color-bg: #11111b;
+  --color-surface: #1e1e2e;
+  --color-surface-hover: #313244;
+  --color-surface-variant: #181825;
+  --color-border: #45475a;
+  --color-border-subtle: #313244;
+
+  --color-text-main: #cdd6f4;
+  --color-text-muted: #a6adc8;
+  --color-text-inverse: #11111b;
+
+  --color-danger: #f38ba8;
+  --color-danger-hover: #e64553;
+  --color-warning: #f9e2af;
+  --color-success: #a6e3a1;
+  --color-info: #89b4fa;
+}

@@ -1,0 +1,94 @@
+<template>
+  <div
+    v-if="pauses.length > 0"
+    class="pt-4 border-t border-border/60 space-y-2.5"
+  >
+    <div class="flex items-center gap-1.5">
+      <span class="text-xs font-semibold text-text-muted">Pausen</span>
+      <AppInfoHint
+        text="Abgezogene Pausen reduzieren die Netto-Arbeitszeit. Mitgezählte Pausen, z. B. Pomodoro-Kurzpausen, bleiben Teil der Arbeitszeit."
+      />
+    </div>
+    <div class="space-y-2">
+      <div
+        v-for="(p, i) in pauses"
+        :key="p.id"
+        class="flex items-center gap-2 flex-wrap sm:flex-nowrap"
+      >
+        <YattTimeInput
+          v-model="p.start_time"
+          :base-date="baseDate"
+          :granularity="showSeconds ? 'second' : 'minute'"
+          density="compact"
+        />
+        <YattTimeInput
+          v-model="p.end_time"
+          :base-date="baseDate"
+          :granularity="showSeconds ? 'second' : 'minute'"
+          density="compact"
+        />
+        <div
+          class="inline-flex items-center rounded-lg border border-border/80 bg-surface-variant/30 p-0.5 shrink-0"
+          role="group"
+          aria-label="Pausenart"
+        >
+          <button
+            type="button"
+            :class="[
+              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] border transition cursor-pointer',
+              !p.counts_as_work
+                ? 'bg-warning/15 text-warning border-warning/40 font-semibold'
+                : 'border-transparent text-text-muted hover:text-text-main font-medium',
+            ]"
+            @click="p.counts_as_work = false"
+          >
+            <PauseIcon class="w-3 h-3 shrink-0" />
+            <span>Abziehen</span>
+          </button>
+          <button
+            type="button"
+            :class="[
+              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] border transition cursor-pointer',
+              p.counts_as_work
+                ? 'bg-success/15 text-success border-success/40 font-semibold'
+                : 'border-transparent text-text-muted hover:text-text-main font-medium',
+            ]"
+            @click="p.counts_as_work = true"
+          >
+            <Coffee class="w-3 h-3 shrink-0" />
+            <span>Zählt mit</span>
+          </button>
+        </div>
+        <AppTooltip text="Pause löschen">
+          <button
+            type="button"
+            class="p-1.5 text-text-muted hover:text-danger hover:bg-danger/10 rounded-lg transition cursor-pointer shrink-0"
+            aria-label="Pause löschen"
+            @click="emit('remove', i)"
+          >
+            <Trash2 class="w-3.5 h-3.5" />
+          </button>
+        </AppTooltip>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { Coffee, Pause as PauseIcon, Trash2 } from 'lucide-vue-next';
+import YattTimeInput from '../../../../core/components/YattTimeInput.vue';
+import AppInfoHint from '../../../../shared/ui/AppInfoHint.vue';
+import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
+import type { Pause } from '../../api';
+
+const pauses = defineModel<Pause[]>({ required: true });
+
+defineProps<{
+  baseDate: string;
+  showSeconds: boolean;
+}>();
+
+const emit = defineEmits<{
+  remove: [index: number];
+}>();
+</script>

@@ -1,7 +1,7 @@
 {
   "name": "yatt",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Yet Another Time Tracker — Local-first desktop time tracking, Kanban todo board, and GitLab/Jira integration.",
   "license": "GPL-3.0-only",
   "repository": {

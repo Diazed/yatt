@@ -15,9 +15,9 @@
       :is-last="isLast"
       :edit-mode="editingColumns"
       :mapping-options="mappingOptions"
-      @rename="(payload) => $emit('rename-column', status.id, payload)"
       @move="(dir) => $emit('move-column', status.id, dir)"
       @delete="$emit('delete-column', status.id)"
+      @open-config="$emit('open-column-config', status)"
     />
 
     <!-- Cards Container -->
@@ -73,7 +73,6 @@
 import { computed } from 'vue';
 import AppContextMenu from '../../../../shared/ui/AppContextMenu.vue';
 import StatusColumnHeader from './StatusColumnHeader.vue';
-import type { ColumnEditPayload } from './StatusColumnEditForm.vue';
 import TodoCard from './TodoCard.vue';
 import { buildTodoMenuItems } from '../../composables/buildTodoMenuItems';
 import type { ColumnMappingOptions } from '../composables/externalTodoHelpers';
@@ -107,9 +106,9 @@ const emit = defineEmits<{
   (e: 'complete-todo', todo: TodoDto): void;
   (e: 'assign-to-me', todo: TodoDto): void;
   (e: 'delete-todo', todo: TodoDto): void;
-  (e: 'rename-column', statusId: string, payload: ColumnEditPayload): void;
   (e: 'move-column', statusId: string, direction: 'left' | 'right'): void;
   (e: 'delete-column', statusId: string): void;
+  (e: 'open-column-config', status: TodoStatus): void;
   (e: 'card-pointer-down', todo: TodoDto, event: PointerEvent): void;
   (e: 'column-pointer-down', status: TodoStatus, event: PointerEvent): void;
 }>();

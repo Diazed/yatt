@@ -43,7 +43,8 @@ export const splitMockEntry = (state: MockState, args: Record<string, unknown>) 
     const ps = Array.isArray(s.pauses) ? (s.pauses as Record<string, unknown>[]) : []
     return {
       id, activity_id: asStr(s.activity_id, orig.activity_id), start_time: asStr(s.start_time), end_time: asOptStr(s.end_time),
-      note: orig.note, todo_id: asOptStr(s.todo_id) ?? orig.todo_id, meeting_id: asOptStr(s.meeting_id) ?? (orig as MockEntryExt).meeting_id ?? null,
+      note: orig.note, todo_id: 'todo_id' in s ? asOptStr(s.todo_id) : orig.todo_id,
+      meeting_id: 'meeting_id' in s ? asOptStr(s.meeting_id) : (orig.meeting_id ?? null),
       tag_ids: Array.isArray(s.tag_ids) ? s.tag_ids.map(String) : [],
       pauses: ps.map((p) => ({
         id: genId('pause'), time_entry_id: id, start_time: asStr(p.start_time), end_time: asOptStr(p.end_time),

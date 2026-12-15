@@ -2,6 +2,8 @@ import { createInitialMockState } from './seed'
 import { createCoreHandlers } from './handlersCore'
 import { createTimeHandlers } from './handlersTime'
 import { createTodoHandlers } from './handlersTodos'
+import { createTodoStatusHandlers } from './handlersTodoStatuses'
+import { createTodoAttachmentHandlers } from './handlersTodoAttachments'
 import { createGitLabHandlers } from './handlersGitLab'
 import { createJiraHandlers } from './handlersJira'
 import type { MockHandler, MockState } from './types'
@@ -37,6 +39,8 @@ const initMock = (): { state: MockState; handlers: Record<string, MockHandler> }
     ...createCoreHandlers(nextState),
     ...createTimeHandlers(nextState),
     ...createTodoHandlers(nextState),
+    ...createTodoStatusHandlers(nextState),
+    ...createTodoAttachmentHandlers(nextState),
     ...createGitLabHandlers(nextState),
     ...createJiraHandlers(nextState),
   }

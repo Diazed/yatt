@@ -1,39 +1,49 @@
 <template>
   <AppDialog
     :open="show"
-    title="Ruhezustand erkannt"
+    :title="dialogTitle"
     max-width="lg"
     @update:open="show = $event"
   >
     <template #header-prefix>
-      <Moon class="w-3.5 h-3.5 text-warning shrink-0" />
+      <PauseCircle
+        v-if="plan.mode === 'paused'"
+        class="w-3.5 h-3.5 text-primary shrink-0"
+      />
+      <Moon
+        v-else
+        class="w-3.5 h-3.5 text-warning shrink-0"
+      />
     </template>
 
-    <div class="space-y-4">
-      <div class="flex items-start gap-3.5">
-        <div class="w-10 h-10 rounded-xl bg-warning/10 text-warning border border-warning/20 flex items-center justify-center shrink-0">
-          <Moon class="w-5 h-5" />
-        </div>
-        <div class="min-w-0 space-y-1">
-          <h3 class="text-base font-semibold text-text-main tabular-nums">
-            {{ formattedDuration }} Ausfallzeit
-          </h3>
-          <p class="text-xs text-text-muted leading-relaxed">
-            Der PC war ausgeschaltet oder im Ruhezustand, während <span class="font-medium text-text-main">{{ activeActivityName }}</span> lief.
-          </p>
-        </div>
-      </div>
-
-      <div class="px-3.5 py-2.5 rounded-xl border border-border/80 bg-surface-variant/30 flex items-center justify-between text-xs">
-        <span class="text-text-muted">Zeitraum</span>
-        <span class="font-mono font-semibold text-text-main tabular-nums">
-          {{ formattedStartTime }} – {{ formattedEndTime }} Uhr
-        </span>
-      </div>
-    </div>
+    <AbsenceHeroCard
+      :mode="plan.mode"
+      :is-short-break="plan.isShortBreak"
+      :headline="heroHeadline"
+      :subtitle="heroSubtitle"
+      :activity-name="activeActivityName"
+      :time-range-label="timeRangeLabel"
+      icon="moon"
+    />
 
     <template #footer>
-      <div class="flex flex-wrap items-center justify-end gap-2 w-full">
+      <PausedReturnActions
+        v-if="plan.mode === 'paused'"
+        :plan="plan"
+        :loading="loading"
+        :active-action="activeAction"
+        show-stop-timer
+        @stay-paused="stayPaused"
+        @stop-timer="stopWhilePaused"
+        @resume="resumeFromPause()"
+        @resume-coffee="resumeFromPause(true)"
+        @resume-unpaid="resumeFromPause(false)"
+      />
+
+      <div
+        v-else
+        class="flex flex-wrap items-center justify-end gap-2 w-full"
+      >
         <AppButton
           variant="ghost"
           size="sm"
@@ -45,16 +55,29 @@
         <AppButton
           variant="secondary"
           size="sm"
-          :loading="loading && action === 'stop'"
+          :loading="loading && activeAction === 'stop'"
+          :disabled="loading && activeAction !== 'stop'"
           @click="stopAtSuspend"
         >
           Nicht als Arbeitszeit
         </AppButton>
         <AppButton
+          v-if="plan.canBookCoffeeBreak"
+          variant="secondary"
+          size="sm"
+          :loading="loading && activeAction === 'coffee'"
+          :disabled="loading && activeAction !== 'coffee'"
+          @click="bookAsPause(true)"
+        >
+          <Coffee class="w-3.5 h-3.5 mr-1.5" />
+          Als Kaffeepause buchen
+        </AppButton>
+        <AppButton
           variant="primary"
           size="sm"
-          :loading="loading && action === 'pause'"
-          @click="bookAsPause"
+          :loading="loading && activeAction === 'pause'"
+          :disabled="loading && activeAction !== 'pause'"
+          @click="bookAsPause(false)"
         >
           Als Pause buchen
         </AppButton>
@@ -64,116 +87,66 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import { Moon } from 'lucide-vue-next';
+import { computed } from 'vue';
+import { Coffee, Moon, PauseCircle } from 'lucide-vue-next';
+import moment from 'moment';
 import AppDialog from '../../../../shared/ui/AppDialog.vue';
 import AppButton from '../../../../shared/ui/AppButton.vue';
 import { useSettings } from '../../../setting/composables/useSettings';
 import { formatDurationDisplay } from '../../composables/timeDurationHelpers';
-import {
-  getActiveTimelineEntry,
-  startPause,
-  updatePause,
-  updateTimeEntry,
-} from '../../api';
-import * as E from 'fp-ts/Either';
-import moment from 'moment';
+import { useSuspendDialog } from '../composables/useSuspendDialog';
+import AbsenceHeroCard from '../../away_dialog/components/AbsenceHeroCard.vue';
+import PausedReturnActions from '../../away_dialog/components/PausedReturnActions.vue';
 
 const { settings } = useSettings();
 const showSeconds = computed(() => settings.value.show_seconds === 'true');
-const show = ref(false);
-const activeActivityName = ref('');
-const loading = ref(false);
-const action = ref<'stop' | 'pause' | null>(null);
 
-let suspendStartTime: Date | null = null;
-let suspendEndTime: Date | null = null;
+const {
+  show,
+  activeActivityName,
+  loading,
+  activeAction,
+  suspendStartTime,
+  suspendEndTime,
+  plan,
+  open,
+  ignore,
+  stayPaused,
+  bookAsPause,
+  stopAtSuspend,
+  resumeFromPause,
+  stopWhilePaused,
+} = useSuspendDialog();
 
-const formattedStartTime = computed(() => {
-  if (!suspendStartTime) return '';
-  return moment(suspendStartTime).format(showSeconds.value ? 'HH:mm:ss' : 'HH:mm');
+const timeFormat = computed(() => (showSeconds.value ? 'HH:mm:ss' : 'HH:mm'));
+
+const timeRangeLabel = computed(() => {
+  if (!suspendStartTime.value || !suspendEndTime.value) return '';
+  const startStr = moment(suspendStartTime.value).format(timeFormat.value);
+  const endStr = moment(suspendEndTime.value).format(timeFormat.value);
+  return `${startStr} – ${endStr} Uhr`;
 });
-const formattedEndTime = computed(() => {
-  if (!suspendEndTime) return '';
-  return moment(suspendEndTime).format(showSeconds.value ? 'HH:mm:ss' : 'HH:mm');
-});
-const durationSeconds = computed(() => {
-  if (!suspendStartTime || !suspendEndTime) return 0;
-  return Math.max(0, Math.floor((suspendEndTime.getTime() - suspendStartTime.getTime()) / 1000));
-});
+
 const formattedDuration = computed(() =>
-  formatDurationDisplay(durationSeconds.value, showSeconds.value)
+  formatDurationDisplay(plan.value.effectiveDurationSeconds, showSeconds.value)
 );
 
-const open = async (start: Date, end: Date) => {
-  const activeRes = await getActiveTimelineEntry()();
-  if (E.isRight(activeRes) && activeRes.right) {
-    const entry = activeRes.right;
-    activeActivityName.value = entry.project_name
-      ? `${entry.project_name} > ${entry.activity_name}`
-      : entry.activity_name;
-    suspendStartTime = start;
-    suspendEndTime = end;
-    show.value = true;
+const dialogTitle = computed(() =>
+  plan.value.mode === 'paused' ? 'Ruhezustand · Pause aktiv' : 'Ruhezustand erkannt'
+);
+
+const heroHeadline = computed(() =>
+  plan.value.mode === 'paused'
+    ? `${formattedDuration.value} Gesamtpause`
+    : `${formattedDuration.value} Ausfallzeit`
+);
+
+const heroSubtitle = computed(() => {
+  if (plan.value.mode === 'paused') {
+    return `Der Timer ist für ${activeActivityName.value} weiterhin pausiert.`;
   }
-};
-
-const ignore = () => {
-  show.value = false;
-};
-
-const bookAsPause = async () => {
-  if (!suspendStartTime || !suspendEndTime) return;
-  loading.value = true;
-  action.value = 'pause';
-
-  const activeRes = await getActiveTimelineEntry()();
-  if (E.isRight(activeRes) && activeRes.right) {
-    const entryId = activeRes.right.id;
-
-    const pauseRes = await startPause(entryId)();
-    if (E.isRight(pauseRes)) {
-      const pause = pauseRes.right;
-      const startIso = moment(suspendStartTime).utc().format('YYYY-MM-DDTHH:mm:ss');
-      const endIso = moment(suspendEndTime).utc().format('YYYY-MM-DDTHH:mm:ss');
-
-      await updatePause(pause.id, startIso, endIso)();
-    }
-    window.dispatchEvent(new Event('timer-updated'));
-  }
-
-  loading.value = false;
-  show.value = false;
-};
-
-const stopAtSuspend = async () => {
-  if (!suspendStartTime) return;
-  loading.value = true;
-  action.value = 'stop';
-
-  const activeRes = await getActiveTimelineEntry()();
-  if (E.isRight(activeRes) && activeRes.right) {
-    const active = activeRes.right;
-    const startIso = moment(suspendStartTime).utc().format('YYYY-MM-DDTHH:mm:ss');
-
-    await updateTimeEntry({
-      id: active.id,
-      activityId: active.activity_id,
-      startTime: active.start_time,
-      endTime: startIso,
-      note: active.note,
-      todoId: active.todo_id,
-    })();
-
-    window.dispatchEvent(new Event('timer-updated'));
-    window.dispatchEvent(new Event('timer-stopped'));
-  }
-
-  loading.value = false;
-  show.value = false;
-};
-
-defineExpose({
-  open,
+  return `Der PC war ausgeschaltet oder im Ruhezustand, während ${activeActivityName.value} lief.`;
 });
+
+defineExpose({ open });
 </script>

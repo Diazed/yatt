@@ -2,6 +2,8 @@ import type { MockState, MockTag } from './types'
 import { createSeedGitLab, createSeedTodos } from './seedTodos'
 import { toUtcNoZ } from './helpers'
 
+const IN_PROGRESS = 'In Progress'
+
 const makeIso = (daysAgo: number, hour: number, minute: number): string => {
   const date = new Date()
   date.setDate(date.getDate() - daysAgo)
@@ -54,11 +56,13 @@ export const createInitialMockState = (): MockState => {
       { id: 'meet-1', name: 'Daily Standup', days_of_week: '0,1,2,3,4', start_time: '09:30', estimated_duration: 15, auto_stop: true, activity_id: 'act-standup', default_tags: [tags[4]] },
       { id: 'meet-2', name: 'Design & UX Sync', days_of_week: '1,3', start_time: '14:00', estimated_duration: 45, auto_stop: false, activity_id: 'act-ui', default_tags: [tags[0], tags[4]] },
     ],
+    todoAttachments: [],
+    todoAttachmentData: {},
     todoStatuses: [
-      { id: 'st-todo', name: 'Offen', color: '#64748b', sort_order: 0, system_role: 'todo', gitlab_labels: [], jira_statuses: [] },
-      { id: 'st-prog', name: 'In Arbeit', color: '#3b82f6', sort_order: 1, system_role: 'in_progress', gitlab_labels: ['In Progress'], jira_statuses: ['In Progress'] },
-      { id: 'st-rev', name: 'Review', color: '#a855f7', sort_order: 2, system_role: null, gitlab_labels: ['Review'], jira_statuses: ['In Review'] },
-      { id: 'st-done', name: 'Erledigt', color: '#10b981', sort_order: 3, system_role: 'done', gitlab_labels: [], jira_statuses: ['Done'] },
+      { id: 'st-todo', name: 'Offen', color: '#64748b', sort_order: 0, system_role: 'todo', gitlab_labels: [], gitlab_label_rules: [], jira_statuses: [], jira_status_rules: [] },
+      { id: 'st-prog', name: 'In Arbeit', color: '#3b82f6', sort_order: 1, system_role: 'in_progress', gitlab_labels: [IN_PROGRESS], gitlab_label_rules: [{ value: IN_PROGRESS, auto_apply: true }], jira_statuses: [IN_PROGRESS], jira_status_rules: [{ value: IN_PROGRESS, auto_apply: true }] },
+      { id: 'st-rev', name: 'Review', color: '#a855f7', sort_order: 2, system_role: null, gitlab_labels: ['Review'], gitlab_label_rules: [{ value: 'Review', auto_apply: true }], jira_statuses: ['In Review'], jira_status_rules: [{ value: 'In Review', auto_apply: true }] },
+      { id: 'st-done', name: 'Erledigt', color: '#10b981', sort_order: 3, system_role: 'done', gitlab_labels: [], gitlab_label_rules: [], jira_statuses: ['Done'], jira_status_rules: [{ value: 'Done', auto_apply: true }] },
     ],
     todos: createSeedTodos(tags, nowIso),
     ...createSeedGitLab(nowIso),

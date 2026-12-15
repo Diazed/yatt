@@ -1,5 +1,19 @@
 import type { MockTag } from './types'
 
+export interface MockStatusMappingRule {
+  value: string
+  auto_apply: boolean
+}
+
+export interface MockTodoAttachment {
+  id: string
+  todo_id: string
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  created_at: string
+}
+
 export interface MockTodoStatus {
   id: string
   name: string
@@ -7,7 +21,9 @@ export interface MockTodoStatus {
   sort_order: number
   system_role: 'todo' | 'in_progress' | 'done' | null
   gitlab_labels: string[]
+  gitlab_label_rules: MockStatusMappingRule[]
   jira_statuses: string[]
+  jira_status_rules: MockStatusMappingRule[]
 }
 
 interface MockChecklistItem {

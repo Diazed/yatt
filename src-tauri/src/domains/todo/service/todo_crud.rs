@@ -241,6 +241,14 @@ pub fn update_todo(
 }
 
 pub fn delete_todo_on_conn(conn: &mut SqliteConnection, id: String) -> Result<(), AppError> {
+    if let Ok(attachments) = repository::get_todo_attachments(conn, &id) {
+        for att in attachments {
+            let path = std::path::PathBuf::from(&att.storage_path);
+            if path.exists() {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+    }
     repository::delete_todo_by_id(conn, &id)
 }
 

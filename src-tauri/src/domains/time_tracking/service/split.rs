@@ -30,7 +30,7 @@ pub fn split_time_entry_on_conn(
                 end_time: Some(segment.end_time),
                 note: original_entry.note.clone(),
                 todo_id: segment.todo_id,
-                meeting_id: segment.meeting_id.or_else(|| original_entry.meeting_id.clone()),
+                meeting_id: segment.meeting_id,
             };
 
             repository::create_time_entry(conn, new_entry)?;

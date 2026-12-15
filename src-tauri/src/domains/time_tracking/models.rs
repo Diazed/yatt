@@ -58,6 +58,12 @@ pub struct TimelineEntryDto {
     pub pauses: Vec<Pause>,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct AdjacentTimeEntriesDto {
+    pub previous: Option<TimelineEntryDto>,
+    pub next: Option<TimelineEntryDto>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GapAction {
     pub gap_index: usize,

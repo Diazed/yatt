@@ -250,4 +250,23 @@ test.describe('Dashboard Timer, Timeline & Complex Dialogs', () => {
     expect(state.dayAdjustments.length).toBe(0)
     assertNoErrors()
   })
+
+  test('timeline day header worked-time display updates live while timer is running', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await page.clock.install()
+    await gotoApp(page)
+
+    const heuteHeader = page.locator('main button').filter({ hasText: 'Heute' }).first()
+    await expect(heuteHeader).toBeVisible()
+
+    const workedTimeSpan = heuteHeader.locator('span.text-primary')
+    await expect(workedTimeSpan).toBeVisible()
+    const initialText = await workedTimeSpan.innerText()
+
+    await page.clock.runFor(65_000)
+    await expect(workedTimeSpan).not.toHaveText(initialText)
+    assertNoErrors()
+  })
 })

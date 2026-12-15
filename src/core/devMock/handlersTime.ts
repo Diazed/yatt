@@ -57,6 +57,13 @@ const createTimeReadHandlers = (state: MockState): Record<string, MockHandler> =
     return state.entries.filter((e) => { const ts = new Date(e.start_time).getTime(); return ts >= start && ts <= end }).map((e) => toTimelineDto(state, e))
   },
   get_overtime_balance: () => 5400,
+  get_adjacent_time_entries: (args) => {
+    const sorted = [...state.entries].sort((a, b) => a.start_time.localeCompare(b.start_time) || a.id.localeCompare(b.id))
+    const idx = sorted.findIndex((e) => e.id === args.entryId)
+    const prev = idx > 0 ? sorted[idx - 1] : null
+    const next = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null
+    return { previous: prev ? toTimelineDto(state, prev) : null, next: next ? toTimelineDto(state, next) : null }
+  },
   get_day_adjustments_in_range: (args) =>
     state.dayAdjustments.filter((a) => a.date >= asStr(args.startDate) && a.date <= asStr(args.endDate)).sort((a, b) => a.date.localeCompare(b.date)),
 })
@@ -73,13 +80,22 @@ const createTimeWriteHandlers = (state: MockState): Record<string, MockHandler> 
     const entry = state.entries.find((e) => e.id === args.id)
     if (!entry) return toRawEntry(state.entries[0])
     if (typeof args.activityId === 'string') entry.activity_id = args.activityId
-    Object.assign(entry, { start_time: asStr(args.startTime, entry.start_time), end_time: asOptStr(args.endTime), note: asOptStr(args.note), todo_id: asOptStr(args.todoId) })
+    const links = args.updateLinks === true
+    const fallbackMeeting = typeof args.meetingId === 'string' ? args.meetingId : (entry.meeting_id ?? null)
+    Object.assign(entry, {
+      start_time: asStr(args.startTime, entry.start_time), end_time: asOptStr(args.endTime), note: asOptStr(args.note),
+      todo_id: links ? asOptStr(args.todoId) : entry.todo_id,
+      meeting_id: links ? asOptStr(args.meetingId) : fallbackMeeting,
+    })
     return toRawEntry(entry)
   },
   update_time_entry_note: (args) => { const e = state.entries.find((x) => x.id === args.id); if (e) e.note = asOptStr(args.note) },
   delete_time_entry: (args) => { state.entries = state.entries.filter((e) => e.id !== args.id) },
   create_manual_time_entry: (args) => {
-    const entry: MockEntryExt = { id: genId('entry'), activity_id: asStr(args.activityId), start_time: asStr(args.startTime, new Date().toISOString()), end_time: asOptStr(args.endTime), note: asOptStr(args.note), todo_id: asOptStr(args.todoId), meeting_id: asOptStr(args.meetingId), tag_ids: [], pauses: [] }
+    const actId = asStr(args.activityId)
+    const act = state.activities.find((a) => a.id === actId)
+    const tagIds = Array.isArray(args.tagIds) ? args.tagIds.map(String) : (act?.default_tags.map((t) => t.id) ?? [])
+    const entry: MockEntryExt = { id: genId('entry'), activity_id: actId, start_time: asStr(args.startTime, new Date().toISOString()), end_time: asOptStr(args.endTime), note: asOptStr(args.note), todo_id: asOptStr(args.todoId), meeting_id: asOptStr(args.meetingId), tag_ids: tagIds, pauses: [] }
     state.entries.unshift(entry)
     return toRawEntry(entry)
   },
@@ -101,6 +117,12 @@ const createTimeWriteHandlers = (state: MockState): Record<string, MockHandler> 
     const pause = state.entries.flatMap((e) => e.pauses).find((p) => p.id === args.id)
     if (pause) pause.end_time = toUtcNoZ(new Date())
     return pause ?? { id: asStr(args.id), time_entry_id: '', start_time: toUtcNoZ(new Date()), end_time: toUtcNoZ(new Date()), counts_as_work: false }
+  },
+  create_pause: (args) => {
+    const entry = state.entries.find((e) => e.id === args.timeEntryId)
+    const pause = { id: genId('pause'), time_entry_id: asStr(args.timeEntryId), start_time: asStr(args.startTime, toUtcNoZ(new Date())), end_time: asOptStr(args.endTime), counts_as_work: typeof args.countsAsWork === 'boolean' ? args.countsAsWork : false }
+    entry?.pauses.push(pause)
+    return pause
   },
   update_pause: (args) => {
     const pause = state.entries.flatMap((e) => e.pauses).find((p) => p.id === args.id)

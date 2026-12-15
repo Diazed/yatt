@@ -54,7 +54,10 @@
             </span>
           </span>
         </div>
-        <AppTooltip text="Unterpunkt entfernen">
+        <AppTooltip
+          v-if="!readonly"
+          text="Unterpunkt entfernen"
+        >
           <button
             type="button"
             class="opacity-0 group-hover:opacity-100 p-1 rounded text-text-muted hover:text-danger transition cursor-pointer shrink-0"
@@ -66,7 +69,10 @@
       </div>
     </TransitionGroup>
 
-    <div class="flex items-center gap-2 pt-1">
+    <div
+      v-if="!readonly"
+      class="flex items-center gap-2 pt-1"
+    >
       <Plus class="w-3.5 h-3.5 text-text-muted shrink-0" />
       <input
         :value="newTitle"
@@ -103,6 +109,7 @@ const props = defineProps<{
   items: Array<{ id: string; title: string; is_checked: boolean }>;
   newTitle: string;
   busy: boolean;
+  readonly?: boolean;
 }>();
 
 const emit = defineEmits<{

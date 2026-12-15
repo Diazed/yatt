@@ -1,5 +1,7 @@
 import { computed, ref, type Ref } from 'vue';
 import * as E from 'fp-ts/Either';
+import { getGitLabConnections } from '../../../gitlab/api';
+import { getJiraConnections } from '../../../jira/api';
 import {
   assignExternalTodoToMe,
   createTodo,
@@ -21,23 +23,29 @@ import { useTodoStatusColumns } from './useTodoStatusColumns';
 import { useTodoTimerAndMove } from './useTodoTimerAndMove';
 
 function useColumnMappingOptions(todos: Ref<TodoDto[]>, statuses: Ref<TodoStatus[]>) {
-  const remoteOptions = ref<{ gitlabLabels: string[]; jiraStatuses: string[] }>({
+  const remoteOptions = ref<{ gitlabLabels: string[]; jiraStatuses: string[]; hasGitLab: boolean; hasJira: boolean }>({
     gitlabLabels: [],
     jiraStatuses: [],
+    hasGitLab: false,
+    hasJira: false,
   });
   const loading = ref(false);
 
   const loadExternalMappingOptions = async () => {
     if (loading.value) return;
     loading.value = true;
-    const res = await getExternalMappingOptions()();
+    const [res, glRes, jiraRes] = await Promise.all([
+      getExternalMappingOptions()(),
+      getGitLabConnections()(),
+      getJiraConnections()(),
+    ]);
     loading.value = false;
-    if (E.isRight(res)) {
-      remoteOptions.value = {
-        gitlabLabels: res.right.gitlab_labels,
-        jiraStatuses: res.right.jira_statuses,
-      };
-    }
+    remoteOptions.value = {
+      gitlabLabels: E.isRight(res) ? res.right.gitlab_labels : remoteOptions.value.gitlabLabels,
+      jiraStatuses: E.isRight(res) ? res.right.jira_statuses : remoteOptions.value.jiraStatuses,
+      hasGitLab: E.isRight(glRes) && glRes.right.length > 0,
+      hasJira: E.isRight(jiraRes) && jiraRes.right.length > 0,
+    };
   };
 
   const columnMappingOptions = computed(() =>

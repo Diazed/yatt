@@ -53,6 +53,12 @@ const buildGapActions = (params: {
       : params.perGapActions[i].activity_id,
   }))
 
+const formatMergeTime = (isoString: string | null | undefined, showSeconds: boolean): string => {
+  if (!isoString) return 'Jetzt'
+  const fmt = showSeconds ? 'HH:mm:ss' : 'HH:mm'
+  return moment(`${isoString}Z`).format(fmt)
+}
+
 export function useMergeEntries(onUpdated: () => void) {
   const { settings } = useSettings()
   const showSeconds = computed(() => settings.value.show_seconds === 'true')
@@ -65,12 +71,13 @@ export function useMergeEntries(onUpdated: () => void) {
   const perGapActions = ref<PerGapState[]>([])
 
   const gapsCount = computed(() => Math.max(0, entries.value.length - 1))
-  const reversedEntries = computed(() => [...entries.value].reverse())
+  const isAsc = computed(() => (settings.value.timeline_sort_order || 'desc') === 'asc')
+  const displayEntries = computed(() =>
+    isAsc.value ? [...entries.value] : [...entries.value].reverse()
+  )
 
-  const formatTime = (isoString?: string | null): string => {
-    if (!isoString) return 'Jetzt'
-    return moment(`${isoString}Z`).format(showSeconds.value ? 'HH:mm:ss' : 'HH:mm')
-  }
+  const formatTime = (isoString?: string | null): string =>
+    formatMergeTime(isoString, showSeconds.value)
 
   const formatDuration = (seconds: number): string =>
     formatDurationDisplay(seconds, showSeconds.value)
@@ -123,7 +130,8 @@ export function useMergeEntries(onUpdated: () => void) {
     perGapActions,
     actionOptions: ACTION_OPTIONS,
     gapsCount,
-    reversedEntries,
+    isAsc,
+    displayEntries,
     formatTime,
     formatDuration,
     getDuration: (entry: TimelineEntryDto) => computeNetWorkedSeconds(entry),

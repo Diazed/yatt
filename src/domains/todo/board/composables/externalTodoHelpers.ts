@@ -54,6 +54,8 @@ export const isWaitingForOthers = (todo: TodoDto): boolean =>
 export interface ColumnMappingOptions {
   gitlabLabels: string[];
   jiraStatuses: string[];
+  hasGitLab?: boolean;
+  hasJira?: boolean;
   loading?: boolean;
 }
 
@@ -73,7 +75,7 @@ const collectUniqueSorted = (values: Iterable<string>): string[] => {
 export const collectBoardMappingOptions = (
   todos: TodoDto[],
   statuses: TodoStatus[],
-  remote?: { gitlabLabels: string[]; jiraStatuses: string[] },
+  remote?: { gitlabLabels: string[]; jiraStatuses: string[]; hasGitLab?: boolean; hasJira?: boolean },
   loading = false
 ): ColumnMappingOptions => {
   const gitlabLabels: string[] = [...(remote?.gitlabLabels ?? [])];
@@ -91,6 +93,8 @@ export const collectBoardMappingOptions = (
   return {
     gitlabLabels: collectUniqueSorted(gitlabLabels),
     jiraStatuses: collectUniqueSorted(jiraStatuses),
+    hasGitLab: remote?.hasGitLab ?? false,
+    hasJira: remote?.hasJira ?? false,
     loading,
   };
 };

@@ -57,20 +57,27 @@ pub fn start_time_entry(
     start_time_entry_on_conn(&mut conn, activity_id, todo_id, meeting_id)
 }
 
-pub fn create_manual_time_entry(
+pub fn create_manual_time_entry_on_conn(
+    conn: &mut SqliteConnection,
     activity_id: String,
     start_time: String,
     end_time: Option<String>,
     note: Option<String>,
     todo_id: Option<String>,
     meeting_id: Option<String>,
+    tag_ids: Option<Vec<String>>,
 ) -> Result<TimeEntry, AppError> {
-    let mut conn = db::establish_connection();
     let start_dt = parse_datetime_str(&start_time)?;
     let end_dt = match end_time {
         Some(ref s) => Some(parse_datetime_str(s)?),
         None => None,
     };
+
+    if let Some(end) = end_dt {
+        if end <= start_dt {
+            return Err(AppError::new("ERR_VALIDATION_FAILED"));
+        }
+    }
 
     let new_entry = TimeEntry {
         id: Uuid::new_v4().to_string(),
@@ -81,10 +88,51 @@ pub fn create_manual_time_entry(
         todo_id,
         meeting_id,
     };
-    let entry = repository::create_time_entry(&mut conn, new_entry)?;
-    attach_default_activity_tags(&mut conn, &entry.id, &entry.activity_id);
+    let entry = repository::create_time_entry(conn, new_entry)?;
+
+    match tag_ids {
+        Some(ids) => {
+            let mut seen = std::collections::HashSet::new();
+            for tag_id in ids {
+                if seen.insert(tag_id.clone()) {
+                    let _ = repository::add_time_entry_tag(
+                        conn,
+                        TimeEntryTag {
+                            time_entry_id: entry.id.clone(),
+                            tag_id,
+                        },
+                    );
+                }
+            }
+        }
+        None => {
+            attach_default_activity_tags(conn, &entry.id, &entry.activity_id);
+        }
+    }
 
     Ok(entry)
+}
+
+pub fn create_manual_time_entry(
+    activity_id: String,
+    start_time: String,
+    end_time: Option<String>,
+    note: Option<String>,
+    todo_id: Option<String>,
+    meeting_id: Option<String>,
+    tag_ids: Option<Vec<String>>,
+) -> Result<TimeEntry, AppError> {
+    let mut conn = db::establish_connection();
+    create_manual_time_entry_on_conn(
+        &mut conn,
+        activity_id,
+        start_time,
+        end_time,
+        note,
+        todo_id,
+        meeting_id,
+        tag_ids,
+    )
 }
 
 pub fn stop_active_time_entry() -> Result<TimeEntry, AppError> {
@@ -98,6 +146,44 @@ pub fn stop_active_time_entry() -> Result<TimeEntry, AppError> {
     repository::stop_time_entry(&mut conn, &active_entry.id, now)
 }
 
+pub fn update_time_entry_on_conn(
+    conn: &mut SqliteConnection,
+    id: String,
+    activity_id: Option<String>,
+    start_time: String,
+    end_time: Option<String>,
+    note: Option<String>,
+    todo_id: Option<String>,
+    meeting_id: Option<String>,
+    update_links: bool,
+) -> Result<TimeEntry, AppError> {
+    let start_dt = parse_datetime_str(&start_time)?;
+    let end_dt = match end_time {
+        Some(ref t) => Some(parse_datetime_str(t)?),
+        None => None,
+    };
+
+    if let Some(end) = end_dt {
+        if end <= start_dt {
+            return Err(AppError::new("ERR_VALIDATION_FAILED"));
+        }
+    }
+
+    repository::update_time_entry(
+        conn,
+        &id,
+        repository::UpdateTimeEntryPatch {
+            activity_id: activity_id.as_deref(),
+            start_time: start_dt,
+            end_time: end_dt,
+            note: note.as_deref(),
+            todo_id: todo_id.as_deref(),
+            meeting_id: meeting_id.as_deref(),
+            update_links,
+        },
+    )
+}
+
 pub fn update_time_entry(
     id: String,
     activity_id: Option<String>,
@@ -105,22 +191,20 @@ pub fn update_time_entry(
     end_time: Option<String>,
     note: Option<String>,
     todo_id: Option<String>,
+    meeting_id: Option<String>,
+    update_links: Option<bool>,
 ) -> Result<TimeEntry, AppError> {
     let mut conn = db::establish_connection();
-    let start_dt = parse_datetime_str(&start_time)?;
-    let end_dt = match end_time {
-        Some(ref t) => Some(parse_datetime_str(t)?),
-        None => None,
-    };
-
-    repository::update_time_entry(
+    update_time_entry_on_conn(
         &mut conn,
-        &id,
-        activity_id.as_deref(),
-        start_dt,
-        end_dt,
-        note.as_deref(),
-        todo_id.as_deref(),
+        id,
+        activity_id,
+        start_time,
+        end_time,
+        note,
+        todo_id,
+        meeting_id,
+        update_links.unwrap_or(false),
     )
 }
 

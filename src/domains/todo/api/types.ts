@@ -3,6 +3,20 @@ import type { Tag } from '../../tag/api'
 type TodoSystemRole = 'todo' | 'in_progress' | 'done' | null
 export type TodoPriority = 'low' | 'medium' | 'high' | 'urgent'
 
+export interface StatusMappingRule {
+  value: string
+  auto_apply: boolean
+}
+
+export interface TodoAttachmentDto {
+  id: string
+  todo_id: string
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  created_at: string
+}
+
 export interface TodoStatus {
   id: string
   name: string
@@ -10,7 +24,9 @@ export interface TodoStatus {
   sort_order: number
   system_role: TodoSystemRole
   gitlab_labels: string[]
+  gitlab_label_rules: StatusMappingRule[]
   jira_statuses: string[]
+  jira_status_rules: StatusMappingRule[]
 }
 
 export interface TodoChecklistItem {
@@ -111,5 +127,7 @@ export interface UpdateTodoStatusPayload {
   name: string
   color: string | null
   gitlabLabels?: string[] | null
+  gitlabLabelRules?: StatusMappingRule[] | null
   jiraStatuses?: string[] | null
+  jiraStatusRules?: StatusMappingRule[] | null
 }

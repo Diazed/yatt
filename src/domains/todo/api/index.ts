@@ -6,6 +6,8 @@ import type {
   CreateTodoPayload,
   ExternalCommentDto,
   ExternalMappingOptionsDto,
+  StatusMappingRule,
+  TodoAttachmentDto,
   TodoChecklistItem,
   TodoDto,
   TodoPriority,
@@ -16,8 +18,16 @@ import type {
 
 export type {
   TodoPriority, TodoStatus, TodoChecklistItem, TodoDto, ExternalCommentDto,
-  CreateTodoPayload, UpdateTodoPayload,
+  CreateTodoPayload, UpdateTodoPayload, StatusMappingRule, TodoAttachmentDto,
+  UpdateTodoStatusPayload,
 }
+
+export {
+  saveTodoAttachment,
+  getTodoAttachments,
+  getTodoAttachmentData,
+  deleteTodoAttachment,
+} from './attachments'
 
 export const getTodoStatuses = (): TE.TaskEither<AppError, TodoStatus[]> =>
   invokeTask<TodoStatus[]>('get_todo_statuses')
@@ -25,10 +35,21 @@ export const getTodoStatuses = (): TE.TaskEither<AppError, TodoStatus[]> =>
 export const createTodoStatus = (
   name: string,
   color: string | null,
-  gitlabLabels: string[] = [],
-  jiraStatuses: string[] = []
+  options: {
+    gitlabLabels?: string[]
+    jiraStatuses?: string[]
+    gitlabLabelRules?: StatusMappingRule[] | null
+    jiraStatusRules?: StatusMappingRule[] | null
+  } = {}
 ): TE.TaskEither<AppError, TodoStatus> =>
-  invokeTask<TodoStatus>('create_todo_status', { name, color, gitlabLabels, jiraStatuses })
+  invokeTask<TodoStatus>('create_todo_status', {
+    name,
+    color,
+    gitlabLabels: options.gitlabLabels ?? [],
+    gitlabLabelRules: options.gitlabLabelRules ?? null,
+    jiraStatuses: options.jiraStatuses ?? [],
+    jiraStatusRules: options.jiraStatusRules ?? null,
+  })
 
 export const updateTodoStatus = (
   payload: UpdateTodoStatusPayload
@@ -38,7 +59,9 @@ export const updateTodoStatus = (
     name: payload.name,
     color: payload.color,
     gitlabLabels: payload.gitlabLabels ?? null,
+    gitlabLabelRules: payload.gitlabLabelRules ?? null,
     jiraStatuses: payload.jiraStatuses ?? null,
+    jiraStatusRules: payload.jiraStatusRules ?? null,
   })
 
 export const reorderTodoStatuses = (statusIds: string[]): TE.TaskEither<AppError, TodoStatus[]> =>
@@ -112,62 +135,34 @@ export const deleteTodoChecklistItem = (id: string): TE.TaskEither<AppError, voi
 export const syncAllIntegrations = (): TE.TaskEither<AppError, SyncResultDto> =>
   invokeTask<SyncResultDto>('sync_all_integrations')
 
-export const syncTodoStatusToExternal = (
-  todoId: string,
-  previousStatusId: string,
-  targetStatusId: string
-): TE.TaskEither<AppError, TodoDto> =>
+export const syncTodoStatusToExternal = (todoId: string, previousStatusId: string, targetStatusId: string): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('sync_todo_status_to_external', { todoId, previousStatusId, targetStatusId })
 
-export const syncTodoDueDateToExternal = (
-  todoId: string,
-  dueDate: string | null
-): TE.TaskEither<AppError, TodoDto> =>
+export const syncTodoDueDateToExternal = (todoId: string, dueDate: string | null): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('sync_todo_due_date_to_external', { todoId, dueDate })
 
-export const syncTodoPriorityToExternal = (
-  todoId: string,
-  priority: TodoPriority | null
-): TE.TaskEither<AppError, TodoDto> =>
+export const syncTodoPriorityToExternal = (todoId: string, priority: TodoPriority | null): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('sync_todo_priority_to_external', { todoId, priority })
 
-export const syncTodoEstimateToExternal = (
-  todoId: string,
-  estimatedSeconds: number | null
-): TE.TaskEither<AppError, TodoDto> =>
+export const syncTodoEstimateToExternal = (todoId: string, estimatedSeconds: number | null): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('sync_todo_estimate_to_external', { todoId, estimatedSeconds })
 
-export const syncTodoDescriptionToExternal = (
-  todoId: string,
-  description: string | null
-): TE.TaskEither<AppError, TodoDto> =>
+export const syncTodoDescriptionToExternal = (todoId: string, description: string | null): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('sync_todo_description_to_external', { todoId, description })
 
 export const assignExternalTodoToMe = (todoId: string): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('assign_external_todo_to_me', { todoId })
 
-export const logExternalWorklog = (
-  todoId: string,
-  seconds: number,
-  comment: string | null = null
-): TE.TaskEither<AppError, TodoDto> =>
+export const logExternalWorklog = (todoId: string, seconds: number, comment: string | null = null): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('log_external_worklog', { todoId, seconds, comment })
 
-export const completeExternalTodo = (
-  todoId: string,
-  closeExternally: boolean,
-  comment: string | null = null
-): TE.TaskEither<AppError, TodoDto> =>
+export const completeExternalTodo = (todoId: string, closeExternally: boolean, comment: string | null = null): TE.TaskEither<AppError, TodoDto> =>
   invokeTask<TodoDto>('complete_external_todo', { todoId, closeExternally, comment })
 
 export const getExternalComments = (todoId: string): TE.TaskEither<AppError, ExternalCommentDto[]> =>
   invokeTask<ExternalCommentDto[]>('get_external_comments', { todoId })
 
-export const addExternalComment = (
-  todoId: string,
-  comment: string,
-  internal = false
-): TE.TaskEither<AppError, void> =>
+export const addExternalComment = (todoId: string, comment: string, internal = false): TE.TaskEither<AppError, void> =>
   invokeTask<void>('add_external_comment', { todoId, comment, internal })
 
 export const getExternalMappingOptions = (): TE.TaskEither<AppError, ExternalMappingOptionsDto> =>

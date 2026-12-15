@@ -131,3 +131,53 @@ fn get_time_entries_in_range_includes_entries_spanning_entire_window() {
     let ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
     assert_eq!(ids, vec!["spans-whole-day"]);
 }
+
+#[test]
+fn get_adjacent_time_entries_on_conn_returns_previous_and_next() {
+    let mut conn = setup_in_memory_db();
+    seed_project_activities_and_tags(&mut conn);
+
+    for (id, start, end) in [
+        ("e1", "2026-12-09T08:00:00", "2026-12-09T09:00:00"),
+        ("e2", "2026-12-09T09:00:00", "2026-12-09T10:00:00"),
+        ("e3", "2026-12-09T09:00:00", "2026-12-09T11:00:00"),
+    ] {
+        repository::create_time_entry(
+            &mut conn,
+            TimeEntry {
+                id: id.to_string(),
+                activity_id: "a1".to_string(),
+                start_time: parse_datetime_str(start).unwrap(),
+                end_time: Some(parse_datetime_str(end).unwrap()),
+                note: None,
+                todo_id: None,
+                meeting_id: None,
+            },
+        )
+        .unwrap();
+    }
+
+    let adj_mid = crate::domains::time_tracking::service::get_adjacent_time_entries_on_conn(
+        &mut conn,
+        "e2".to_string(),
+    )
+    .unwrap();
+    assert_eq!(adj_mid.previous.as_ref().map(|e| e.id.as_str()), Some("e1"));
+    assert_eq!(adj_mid.next.as_ref().map(|e| e.id.as_str()), Some("e3"));
+
+    let adj_first = crate::domains::time_tracking::service::get_adjacent_time_entries_on_conn(
+        &mut conn,
+        "e1".to_string(),
+    )
+    .unwrap();
+    assert!(adj_first.previous.is_none());
+    assert_eq!(adj_first.next.as_ref().map(|e| e.id.as_str()), Some("e2"));
+
+    let adj_last = crate::domains::time_tracking::service::get_adjacent_time_entries_on_conn(
+        &mut conn,
+        "e3".to_string(),
+    )
+    .unwrap();
+    assert_eq!(adj_last.previous.as_ref().map(|e| e.id.as_str()), Some("e2"));
+    assert!(adj_last.next.is_none());
+}

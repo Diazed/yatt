@@ -49,13 +49,11 @@
       </div>
 
       <div class="pl-7 space-y-3">
-        <!-- eslint-disable vue/no-v-html -->
-        <div
+        <MarkdownPreview
           v-if="todo.description"
-          class="text-sm text-text-muted leading-relaxed break-words"
-          v-html="renderMarkdown(todo.description)"
+          :content="todo.description"
+          class="text-sm text-text-muted leading-relaxed"
         />
-        <!-- eslint-enable vue/no-v-html -->
 
         <div
           v-if="todo.checklist_items.length > 0"
@@ -137,7 +135,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { ChevronDown, ExternalLink, MessageSquare } from 'lucide-vue-next';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
-import { renderMarkdown } from '../../../../shared/ui/markdownRenderer';
+import MarkdownPreview from '../../../../shared/ui/MarkdownPreview.vue';
 import TodoCheckButton from '../../components/TodoCheckButton.vue';
 import TodoGitLabInfoBanner from '../../detail_dialog/components/TodoGitLabInfoBanner.vue';
 import TodoExternalCommentsSection from '../../detail_dialog/components/TodoExternalCommentsSection.vue';

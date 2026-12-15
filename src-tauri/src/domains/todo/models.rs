@@ -17,6 +17,17 @@ pub struct TodoStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatusMappingRule {
+    pub value: String,
+    #[serde(default = "default_true")]
+    pub auto_apply: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TodoStatusDto {
     pub id: String,
     pub name: String,
@@ -25,11 +36,84 @@ pub struct TodoStatusDto {
     pub system_role: Option<String>,
     pub gitlab_labels: Vec<String>,
     pub jira_statuses: Vec<String>,
+    pub gitlab_label_rules: Vec<StatusMappingRule>,
+    pub jira_status_rules: Vec<StatusMappingRule>,
+}
+
+pub fn parse_mapping_rules(raw: Option<&str>) -> Vec<StatusMappingRule> {
+    let Some(s) = raw else {
+        return Vec::new();
+    };
+    if let Ok(rules) = serde_json::from_str::<Vec<StatusMappingRule>>(s) {
+        return rules;
+    }
+    if let Ok(legacy) = serde_json::from_str::<Vec<String>>(s) {
+        return legacy
+            .into_iter()
+            .map(|value| StatusMappingRule {
+                value,
+                auto_apply: true,
+            })
+            .collect();
+    }
+    Vec::new()
+}
+
+pub fn parse_auto_apply_values(raw: Option<&str>) -> Vec<String> {
+    parse_mapping_rules(raw)
+        .into_iter()
+        .filter(|r| r.auto_apply)
+        .map(|r| r.value)
+        .collect()
+}
+
+pub fn parse_all_mapping_values(raw: Option<&str>) -> Vec<String> {
+    parse_mapping_rules(raw)
+        .into_iter()
+        .map(|r| r.value)
+        .collect()
 }
 
 pub fn parse_json_string_vec(raw: Option<&str>) -> Vec<String> {
-    raw.and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
-        .unwrap_or_default()
+    parse_all_mapping_values(raw)
+}
+
+pub fn normalize_mapping_rules(
+    rules: Option<Vec<StatusMappingRule>>,
+    legacy: Option<Vec<String>>,
+) -> Option<Option<String>> {
+    let items: Vec<StatusMappingRule> = match (rules, legacy) {
+        (Some(r), _) => r,
+        (None, Some(l)) => l
+            .into_iter()
+            .map(|value| StatusMappingRule {
+                value,
+                auto_apply: true,
+            })
+            .collect(),
+        (None, None) => return None,
+    };
+
+    let mut cleaned: Vec<StatusMappingRule> = Vec::new();
+    for item in items {
+        let trimmed = item.value.trim();
+        if !trimmed.is_empty()
+            && !cleaned
+                .iter()
+                .any(|existing| existing.value.eq_ignore_ascii_case(trimmed))
+        {
+            cleaned.push(StatusMappingRule {
+                value: trimmed.to_string(),
+                auto_apply: item.auto_apply,
+            });
+        }
+    }
+
+    if cleaned.is_empty() {
+        Some(None)
+    } else {
+        Some(serde_json::to_string(&cleaned).ok())
+    }
 }
 
 pub fn normalize_mapping_list(values: Option<Vec<String>>) -> Option<String> {
@@ -50,8 +134,10 @@ pub fn normalize_mapping_list(values: Option<Vec<String>>) -> Option<String> {
 
 impl From<TodoStatus> for TodoStatusDto {
     fn from(status: TodoStatus) -> Self {
-        let gitlab_labels = parse_json_string_vec(status.gitlab_labels_json.as_deref());
-        let jira_statuses = parse_json_string_vec(status.jira_statuses_json.as_deref());
+        let gitlab_label_rules = parse_mapping_rules(status.gitlab_labels_json.as_deref());
+        let jira_status_rules = parse_mapping_rules(status.jira_statuses_json.as_deref());
+        let gitlab_labels = gitlab_label_rules.iter().map(|r| r.value.clone()).collect();
+        let jira_statuses = jira_status_rules.iter().map(|r| r.value.clone()).collect();
         Self {
             id: status.id,
             name: status.name,
@@ -60,6 +146,8 @@ impl From<TodoStatus> for TodoStatusDto {
             system_role: status.system_role,
             gitlab_labels,
             jira_statuses,
+            gitlab_label_rules,
+            jira_status_rules,
         }
     }
 }
@@ -117,6 +205,42 @@ pub struct TodoChecklistItem {
 pub struct TodoTag {
     pub todo_id: String,
     pub tag_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable)]
+#[diesel(table_name = crate::schema::todo_attachments)]
+#[diesel(check_for_backend(diesel::sqlite::Sqlite))]
+pub struct TodoAttachment {
+    pub id: String,
+    pub todo_id: String,
+    pub file_name: String,
+    pub mime_type: String,
+    pub size_bytes: i32,
+    pub storage_path: String,
+    pub created_at: NaiveDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TodoAttachmentDto {
+    pub id: String,
+    pub todo_id: String,
+    pub file_name: String,
+    pub mime_type: String,
+    pub size_bytes: i32,
+    pub created_at: NaiveDateTime,
+}
+
+impl From<TodoAttachment> for TodoAttachmentDto {
+    fn from(att: TodoAttachment) -> Self {
+        Self {
+            id: att.id,
+            todo_id: att.todo_id,
+            file_name: att.file_name,
+            mime_type: att.mime_type,
+            size_bytes: att.size_bytes,
+            created_at: att.created_at,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -197,3 +197,223 @@ fn parse_datetime_str_handles_all_supported_formats_and_rejects_invalid() {
     let err = parse_datetime_str("not-a-date").unwrap_err();
     assert_eq!(err.code, "ERR_VALIDATION_FAILED");
 }
+
+#[test]
+fn update_time_entry_on_conn_respects_update_links_and_validates_times() {
+    let mut conn = setup_in_memory_db();
+    super::seed_project_activities_and_tags(&mut conn);
+
+    diesel::sql_query(
+        "INSERT INTO meetings (id, name, days_of_week, start_time, auto_stop) VALUES ('meet-1', 'Standup', '[]', '09:00', 0)",
+    )
+    .execute(&mut conn)
+    .unwrap();
+
+    diesel::sql_query(
+        "INSERT INTO todos (id, title, status_id, priority, sort_order, created_at, updated_at) VALUES ('todo-1', 'Task 1', 'status-in-progress', 0, 0, '2026-12-07 08:00:00', '2026-12-07 08:00:00')",
+    )
+    .execute(&mut conn)
+    .unwrap();
+
+    let created = crate::domains::time_tracking::service::create_manual_time_entry_on_conn(
+        &mut conn,
+        "a1".to_string(),
+        "2026-12-07T08:00:00".to_string(),
+        Some("2026-12-07T09:00:00".to_string()),
+        None,
+        Some("todo-1".to_string()),
+        Some("meet-1".to_string()),
+        Some(vec!["t1".to_string(), "t1".to_string()]),
+    )
+    .unwrap();
+
+    let tags = repository::get_time_entry_tags(&mut conn, &created.id).unwrap();
+    assert_eq!(tags.len(), 1);
+    assert_eq!(tags[0].tag_id, "t1");
+
+    // Validation error when end <= start
+    let err = crate::domains::time_tracking::service::update_time_entry_on_conn(
+        &mut conn,
+        created.id.clone(),
+        None,
+        "2026-12-07T09:00:00".to_string(),
+        Some("2026-12-07T08:00:00".to_string()),
+        None,
+        None,
+        None,
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "ERR_VALIDATION_FAILED");
+
+    // update_links = false preserves existing meeting_id and todo_id when omitted
+    let preserved = crate::domains::time_tracking::service::update_time_entry_on_conn(
+        &mut conn,
+        created.id.clone(),
+        None,
+        "2026-12-07T08:00:00".to_string(),
+        Some("2026-12-07T09:30:00".to_string()),
+        Some("Updated".to_string()),
+        None,
+        None,
+        false,
+    )
+    .unwrap();
+    assert_eq!(preserved.todo_id.as_deref(), Some("todo-1"));
+    assert_eq!(preserved.meeting_id.as_deref(), Some("meet-1"));
+
+    // update_links = true clears todo_id and meeting_id when None
+    let cleared = crate::domains::time_tracking::service::update_time_entry_on_conn(
+        &mut conn,
+        created.id.clone(),
+        None,
+        "2026-12-07T08:00:00".to_string(),
+        Some("2026-12-07T09:30:00".to_string()),
+        Some("Cleared".to_string()),
+        None,
+        None,
+        true,
+    )
+    .unwrap();
+    assert_eq!(cleared.todo_id, None);
+    assert_eq!(cleared.meeting_id, None);
+}
+
+#[test]
+fn create_pause_on_conn_inserts_and_validates() {
+    let mut conn = setup_in_memory_db();
+    super::seed_project_activities_and_tags(&mut conn);
+
+    let entry = crate::domains::time_tracking::service::create_manual_time_entry_on_conn(
+        &mut conn,
+        "a1".to_string(),
+        "2026-12-07T08:00:00".to_string(),
+        Some("2026-12-07T10:00:00".to_string()),
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+
+    let err = crate::domains::time_tracking::service::create_pause_on_conn(
+        &mut conn,
+        entry.id.clone(),
+        "2026-12-07T09:00:00".to_string(),
+        Some("2026-12-07T08:30:00".to_string()),
+        Some(false),
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "ERR_VALIDATION_FAILED");
+
+    let pause = crate::domains::time_tracking::service::create_pause_on_conn(
+        &mut conn,
+        entry.id.clone(),
+        "2026-12-07T08:30:00".to_string(),
+        Some("2026-12-07T08:45:00".to_string()),
+        Some(true),
+    )
+    .unwrap();
+    assert_eq!(pause.time_entry_id, entry.id);
+    assert!(pause.counts_as_work);
+}
+
+#[test]
+fn update_pause_on_conn_preserves_start_time_toggles_coffee_break_and_validates_end() {
+    let mut conn = setup_in_memory_db();
+    let now = current_time();
+
+    diesel::insert_into(projects::table)
+        .values(&Project {
+            id: "proj-1".to_string(),
+            name: "Platform".to_string(),
+            icon: None,
+        })
+        .execute(&mut conn)
+        .unwrap();
+
+    diesel::insert_into(activities::table)
+        .values(&Activity {
+            id: "act-1".to_string(),
+            project_id: "proj-1".to_string(),
+            name: "Backend Dev".to_string(),
+            color: None,
+            icon: None,
+        })
+        .execute(&mut conn)
+        .unwrap();
+
+    diesel::insert_into(todos::table)
+        .values((
+            todos::id.eq("todo-1"),
+            todos::project_id.eq(Some("proj-1")),
+            todos::activity_id.eq(Some("act-1")),
+            todos::status_id.eq("status-in-progress"),
+            todos::title.eq("Coffee break test"),
+            todos::created_at.eq(now),
+            todos::updated_at.eq(now),
+        ))
+        .execute(&mut conn)
+        .unwrap();
+
+    let entry = repository::create_time_entry(
+        &mut conn,
+        TimeEntry {
+            id: "te-1".to_string(),
+            activity_id: "act-1".to_string(),
+            start_time: now - Duration::seconds(3600),
+            end_time: Some(now),
+            note: None,
+            todo_id: Some("todo-1".to_string()),
+            meeting_id: None,
+        },
+    )
+    .unwrap();
+
+    let open_pause = start_pause_on_conn(&mut conn, entry.id.clone(), Some(false)).unwrap();
+    let start_str = open_pause
+        .start_time
+        .format("%Y-%m-%dT%H:%M:%S")
+        .to_string();
+    let end_str = (open_pause.start_time + Duration::seconds(300))
+        .format("%Y-%m-%dT%H:%M:%S")
+        .to_string();
+
+    let updated = crate::domains::time_tracking::service::update_pause_on_conn(
+        &mut conn,
+        &open_pause.id,
+        start_str.clone(),
+        Some(end_str.clone()),
+        Some(true),
+    )
+    .unwrap();
+    assert_eq!(updated.start_time, open_pause.start_time);
+    assert!(updated.counts_as_work);
+
+    let map = calculate_tracked_seconds_for_todos(&mut conn, &["todo-1".to_string()]).unwrap();
+    assert_eq!(map.get("todo-1"), Some(&3600));
+
+    let updated_unpaid = crate::domains::time_tracking::service::update_pause_on_conn(
+        &mut conn,
+        &open_pause.id,
+        start_str.clone(),
+        Some(end_str),
+        Some(false),
+    )
+    .unwrap();
+    assert!(!updated_unpaid.counts_as_work);
+
+    let map_unpaid =
+        calculate_tracked_seconds_for_todos(&mut conn, &["todo-1".to_string()]).unwrap();
+    assert_eq!(map_unpaid.get("todo-1"), Some(&3300));
+
+    let err = crate::domains::time_tracking::service::update_pause_on_conn(
+        &mut conn,
+        &open_pause.id,
+        start_str.clone(),
+        Some(start_str),
+        Some(false),
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "ERR_VALIDATION_FAILED");
+}

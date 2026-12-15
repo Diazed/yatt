@@ -9,7 +9,7 @@ use crate::schema::{
     activities, activity_custom_fields, meetings, pauses, projects, tags, time_entries,
     time_entry_tags, todos,
 };
-use super::super::models::{Pause, TimeEntry, TimelineEntryDto};
+use super::super::models::{AdjacentTimeEntriesDto, Pause, TimeEntry, TimelineEntryDto};
 
 pub fn get_active_timeline_entry(
     conn: &mut SqliteConnection,
@@ -59,6 +59,53 @@ pub fn get_time_entries_in_range(
         .select(TimeEntry::as_select())
         .load::<TimeEntry>(conn)?;
     assemble_timeline_dtos(conn, entries)
+}
+
+pub fn get_adjacent_time_entries(
+    conn: &mut SqliteConnection,
+    entry_id: &str,
+) -> Result<AdjacentTimeEntriesDto, AppError> {
+    let entry = super::time_entry::get_time_entry_by_id(conn, entry_id)?;
+
+    let prev_entry = time_entries::table
+        .filter(time_entries::id.ne(entry_id))
+        .filter(
+            time_entries::start_time.lt(entry.start_time).or(
+                time_entries::start_time
+                    .eq(entry.start_time)
+                    .and(time_entries::id.lt(&entry.id)),
+            ),
+        )
+        .order((time_entries::start_time.desc(), time_entries::id.desc()))
+        .select(TimeEntry::as_select())
+        .first::<TimeEntry>(conn)
+        .optional()?;
+
+    let next_entry = time_entries::table
+        .filter(time_entries::id.ne(entry_id))
+        .filter(
+            time_entries::start_time.gt(entry.start_time).or(
+                time_entries::start_time
+                    .eq(entry.start_time)
+                    .and(time_entries::id.gt(&entry.id)),
+            ),
+        )
+        .order((time_entries::start_time.asc(), time_entries::id.asc()))
+        .select(TimeEntry::as_select())
+        .first::<TimeEntry>(conn)
+        .optional()?;
+
+    let previous = match prev_entry {
+        Some(e) => assemble_timeline_dtos(conn, vec![e])?.into_iter().next(),
+        None => None,
+    };
+
+    let next = match next_entry {
+        Some(e) => assemble_timeline_dtos(conn, vec![e])?.into_iter().next(),
+        None => None,
+    };
+
+    Ok(AdjacentTimeEntriesDto { previous, next })
 }
 
 fn assemble_timeline_dtos(

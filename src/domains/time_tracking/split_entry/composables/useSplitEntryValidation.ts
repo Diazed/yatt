@@ -16,33 +16,46 @@ const getSegmentSpan = (segments: UISegment[], dateStr: string) => {
   return { start, end }
 }
 
-const findAdjacentBoundaries = (
-  originalEntry: TimelineEntryDto | null,
-  adjacentEntries: TimelineEntryDto[]
-) => {
-  if (!originalEntry) return { prev: null, next: null }
+const isOrigSpanningMidnight = (entry: TimelineEntryDto | null): boolean =>
+  Boolean(
+    entry?.end_time &&
+      moment(`${entry.start_time}Z`).format('YYYY-MM-DD') !==
+        moment(`${entry.end_time}Z`).format('YYYY-MM-DD')
+  )
 
-  const origStart = moment(`${originalEntry.start_time}Z`)
-  let prev: TimelineEntryDto | null = null
-  let next: TimelineEntryDto | null = null
+const resolveSegmentIntervals = (
+  segments: UISegment[],
+  dateStr: string,
+  origSpansMidnight: boolean
+): Array<{ start: moment.Moment; end: moment.Moment }> => {
+  let dayOffset = 0
+  let prevEnd: moment.Moment | null = null
 
-  for (const e of adjacentEntries) {
-    if (e.id === originalEntry.id) continue
-    const eStart = moment(`${e.start_time}Z`)
-
-    if (eStart.isBefore(origStart)) {
-      if (!prev || eStart.isAfter(moment(`${prev.start_time}Z`))) {
-        prev = e
-      }
-    } else if (
-      eStart.isAfter(origStart) &&
-      (!next || eStart.isBefore(moment(`${next.start_time}Z`)))
-    ) {
-      next = e
+  return segments.map((s) => {
+    const start = parseSegmentDateTime(dateStr, s.start).add(dayOffset, 'days')
+    if (origSpansMidnight && prevEnd && start.isBefore(prevEnd)) {
+      dayOffset += 1
+      start.add(1, 'days')
     }
-  }
+    const end = parseSegmentDateTime(dateStr, s.end).add(dayOffset, 'days')
+    if (end.isBefore(start)) {
+      dayOffset += 1
+      end.add(1, 'days')
+    }
+    prevEnd = end
+    return { start, end }
+  })
+}
 
-  return { prev, next }
+const entryOverlapsIntervals = (
+  entry: TimelineEntryDto,
+  intervals: Array<{ start: moment.Moment; end: moment.Moment }>
+): boolean => {
+  const eStart = moment(`${entry.start_time}Z`)
+  const eEnd = entry.end_time ? moment(`${entry.end_time}Z`) : moment()
+  return intervals.some(
+    (seg) => seg.start.isBefore(eEnd, 'second') && seg.end.isAfter(eStart, 'second')
+  )
 }
 
 export function useSplitEntryValidation(
@@ -58,11 +71,7 @@ export function useSplitEntryValidation(
       originalDate.value,
       segments.value[idx + 1].start
     )
-    const origSpansMidnight = Boolean(
-      originalEntry.value?.end_time &&
-      moment(`${originalEntry.value.start_time}Z`).format('YYYY-MM-DD') !==
-      moment(`${originalEntry.value.end_time}Z`).format('YYYY-MM-DD')
-    )
+    const origSpansMidnight = isOrigSpanningMidnight(originalEntry.value)
     if (origSpansMidnight && nextStart.isBefore(end)) nextStart.add(1, 'days')
     return nextStart.diff(end, 'seconds')
   }
@@ -76,20 +85,14 @@ export function useSplitEntryValidation(
 
   const hasExternalOverlapError = computed(() => {
     if (segments.value.length === 0) return false
-    const bounds = findAdjacentBoundaries(
-      originalEntry.value,
-      adjacentEntries.value
+    const intervals = resolveSegmentIntervals(
+      segments.value,
+      originalDate.value,
+      isOrigSpanningMidnight(originalEntry.value)
     )
-    const { start, end } = getSegmentSpan(segments.value, originalDate.value)
-
-    if (
-      bounds.prev?.end_time &&
-      start.isBefore(moment(`${bounds.prev.end_time}Z`))
-    ) {
-      return true
-    }
-    return Boolean(
-      bounds.next && end.isAfter(moment(`${bounds.next.start_time}Z`))
+    const origId = originalEntry.value?.id
+    return adjacentEntries.value.some(
+      (e) => e.id !== origId && entryOverlapsIntervals(e, intervals)
     )
   })
 

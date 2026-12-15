@@ -1,3 +1,4 @@
+mod attachment;
 mod checklist;
 mod external_mapping;
 mod status;
@@ -8,6 +9,7 @@ mod todo_crud;
 #[cfg(test)]
 mod tests;
 
+pub use attachment::*;
 pub use checklist::*;
 pub use external_mapping::*;
 pub use status::*;

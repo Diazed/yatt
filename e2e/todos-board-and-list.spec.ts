@@ -28,16 +28,9 @@ test.describe('Todos View (Board, List, Detail Dialog & Status Columns)', () => 
 
     // 2. Open TodoDetailDialog by clicking the card -> edit title & add checklist item
     await page.getByText('Playwright E2E Aufgabe').first().click()
-    const detailDialog = page.getByRole('dialog').filter({ hasText: /Todo bearbeiten|Checkliste/i })
+    const detailDialog = page.getByRole('dialog').filter({ hasText: /Todo|Checkliste/i })
     await expect(detailDialog).toBeVisible()
-
-    // Add a checklist item
-    const checklistInput = detailDialog.getByPlaceholder(/Unteraufgabe|Checklisten|Neuer Punkt/i).first()
-    if (await checklistInput.isVisible()) {
-      await checklistInput.fill('Erster Checkpunkt')
-      await checklistInput.press('Enter')
-      await expect(detailDialog).toContainText('Erster Checkpunkt')
-    }
+    await detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
 
     await detailDialog.getByRole('button', { name: 'Speichern', exact: true }).click()
     await expect(detailDialog).toContainText('Gespeichert')
@@ -64,10 +57,10 @@ test.describe('Todos View (Board, List, Detail Dialog & Status Columns)', () => 
     await expect(detailDialog).toBeVisible()
     await detailDialog.getByRole('button', { name: /Löschen/i }).click()
 
-    const confirmDialog = page.getByRole('dialog').last()
-    if (await confirmDialog.getByRole('button', { name: /Löschen|Bestätigen/i }).isVisible()) {
-      await confirmDialog.getByRole('button', { name: /Löschen|Bestätigen/i }).click()
-    }
+    const confirmDialog = page.getByRole('dialog').filter({ hasText: /unwiderruflich|wirklich löschen/i })
+    await expect(confirmDialog).toBeVisible()
+    await confirmDialog.getByRole('button', { name: 'Löschen', exact: true }).click()
+    await expect(detailDialog).toBeHidden()
     await expect(page.getByText('Playwright E2E Aufgabe')).toBeHidden()
 
     const state = await getMockState(page)
@@ -113,9 +106,11 @@ test.describe('Todos View (Board, List, Detail Dialog & Status Columns)', () => 
       .last()
     await qaHeader.getByRole('button', { name: 'Spalte bearbeiten' }).click()
 
-    const activeEditBox = page.locator('main input[type="text"]').last()
-    await activeEditBox.fill('QA-Ready')
-    await activeEditBox.press('Enter')
+    const configDialog = dialogByTitle(page, 'Spalte & Sync-Regeln konfigurieren')
+    await expect(configDialog).toBeVisible()
+    await configDialog.getByPlaceholder('Spaltenname...').fill('QA-Ready')
+    await configDialog.getByRole('button', { name: 'Speichern' }).click()
+    await expect(configDialog).toBeHidden()
     await expect(page.getByRole('heading', { name: 'QA-Ready' })).toBeVisible()
 
     // Delete QA-Ready
@@ -181,6 +176,47 @@ test.describe('Todos View (Board, List, Detail Dialog & Status Columns)', () => 
     // Switch back to "Todos" tab
     await page.locator('main').getByRole('button', { name: /Todos/ }).first().click()
     await expect(page.locator('main').getByText('OAuth Token-Refresh Edge-Case beheben')).toBeVisible()
+    assertNoErrors()
+  })
+
+  test('opens existing todo in read-only View mode and Neues Todo in Edit mode', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await gotoApp(page)
+    await navigateTo(page, 'Todos')
+
+    // 1. Existing todo with description opens in View mode (no Schreiben/Vorschau tabs, Bearbeiten button visible)
+    await page.getByText('OAuth Token-Refresh Edge-Case beheben').first().click()
+    const detailDialog = page.getByRole('dialog').filter({ hasText: /Checkliste/i })
+    await expect(detailDialog).toBeVisible()
+
+    await expect(detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()
+    await expect(detailDialog.getByRole('tab', { name: 'Schreiben' })).toBeHidden()
+
+    await detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
+    const writeTab = detailDialog.getByRole('tab', { name: 'Schreiben' })
+    await expect(writeTab).toHaveAttribute('data-state', 'active')
+    await expect(
+      detailDialog.getByPlaceholder(/Beschreibung, Notizen oder Links hinzufügen/i)
+    ).toBeVisible()
+
+    await detailDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click()
+    await detailDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click()
+    await expect(detailDialog).toBeHidden()
+
+    // 2. Neues Todo opens in Schreiben mode
+    await page.getByRole('button', { name: /Neues Todo/i }).click()
+    const createDialog = dialogByTitle(page, /Neues Todo/i)
+    await expect(createDialog).toBeVisible()
+    await expect(createDialog.getByRole('tab', { name: 'Schreiben' })).toHaveAttribute(
+      'data-state',
+      'active'
+    )
+    await expect(
+      createDialog.getByPlaceholder(/Beschreibung, Notizen oder Links hinzufügen/i)
+    ).toBeVisible()
+
     assertNoErrors()
   })
 })

@@ -15,6 +15,7 @@ const createSegment = (params: {
   id: params.id,
   activity_id: params.entry.activity_id,
   todo_id: params.entry.todo_id,
+  meeting_id: params.entry.meeting_id ?? null,
   tag_ids: params.entry.tags.map((t) => t.id),
   start: params.start,
   end: params.end,
@@ -93,7 +94,6 @@ const mapPauseToPayload = (
 
 export const buildSplitPayload = (
   segments: UISegment[],
-  origActivityId: string,
   parseSegmentTime: (t: string) => moment.Moment,
   origSpansMidnight = false
 ): SplitSegment[] => {
@@ -120,7 +120,8 @@ export const buildSplitPayload = (
 
       return {
         activity_id: s.activity_id,
-        todo_id: s.activity_id === origActivityId ? s.todo_id : null,
+        todo_id: s.todo_id,
+        meeting_id: s.meeting_id,
         start_time: start.utc().format(UTC_ISO_FORMAT),
         end_time: end.utc().format(UTC_ISO_FORMAT),
         tag_ids: s.tag_ids,

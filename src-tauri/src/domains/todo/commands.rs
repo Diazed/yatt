@@ -1,6 +1,6 @@
 use crate::domains::time_tracking::models::TimelineEntryDto;
 use crate::error::AppError;
-use super::models::{TodoChecklistItem, TodoDto, TodoStatusDto};
+use super::models::{StatusMappingRule, TodoAttachmentDto, TodoChecklistItem, TodoDto, TodoStatusDto};
 use super::service;
 
 #[tauri::command]
@@ -14,10 +14,20 @@ pub fn create_todo_status(
     color: Option<String>,
     gitlab_labels: Option<Vec<String>>,
     jira_statuses: Option<Vec<String>>,
+    gitlab_label_rules: Option<Vec<StatusMappingRule>>,
+    jira_status_rules: Option<Vec<StatusMappingRule>>,
 ) -> Result<TodoStatusDto, AppError> {
-    service::create_todo_status(name, color, gitlab_labels, jira_statuses)
+    service::create_todo_status(
+        name,
+        color,
+        gitlab_labels,
+        jira_statuses,
+        gitlab_label_rules,
+        jira_status_rules,
+    )
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub fn update_todo_status(
     id: String,
@@ -25,8 +35,18 @@ pub fn update_todo_status(
     color: Option<String>,
     gitlab_labels: Option<Vec<String>>,
     jira_statuses: Option<Vec<String>>,
+    gitlab_label_rules: Option<Vec<StatusMappingRule>>,
+    jira_status_rules: Option<Vec<StatusMappingRule>>,
 ) -> Result<TodoStatusDto, AppError> {
-    service::update_todo_status(id, name, color, gitlab_labels, jira_statuses)
+    service::update_todo_status(
+        id,
+        name,
+        color,
+        gitlab_labels,
+        jira_statuses,
+        gitlab_label_rules,
+        jira_status_rules,
+    )
 }
 
 #[tauri::command]
@@ -138,6 +158,31 @@ pub fn start_todo_timer(
 #[tauri::command]
 pub fn delete_todo(id: String) -> Result<(), AppError> {
     service::delete_todo(id)
+}
+
+#[tauri::command]
+pub fn save_todo_attachment(
+    todo_id: String,
+    file_name: String,
+    mime_type: String,
+    data_base64: String,
+) -> Result<TodoAttachmentDto, AppError> {
+    service::save_todo_attachment(todo_id, file_name, mime_type, data_base64)
+}
+
+#[tauri::command]
+pub fn get_todo_attachments(todo_id: String) -> Result<Vec<TodoAttachmentDto>, AppError> {
+    service::get_todo_attachments(todo_id)
+}
+
+#[tauri::command]
+pub fn get_todo_attachment_data(id: String) -> Result<String, AppError> {
+    service::get_todo_attachment_data(id)
+}
+
+#[tauri::command]
+pub fn delete_todo_attachment(id: String) -> Result<(), AppError> {
+    service::delete_todo_attachment(id)
 }
 
 #[tauri::command]

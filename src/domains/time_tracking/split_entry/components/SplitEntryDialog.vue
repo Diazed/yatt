@@ -1,16 +1,20 @@
 <template>
-  <base-dialog
-    v-model="show"
-    max-width="800px"
+  <AppDialog
+    v-model:open="show"
+    max-width="2xl"
     title="Eintrag spalten"
-    @cancel="close"
-    @confirm="save"
   >
+    <template #header-prefix>
+      <div class="w-8 h-8 rounded-lg bg-primary/10 border border-primary/25 flex items-center justify-center text-primary">
+        <Split class="w-4 h-4" />
+      </div>
+    </template>
+
     <div
       v-if="originalEntry"
       class="space-y-4"
     >
-      <!-- Original Entry Info -->
+      <!-- Hero Header Card -->
       <div class="px-3.5 py-3 bg-surface-variant/30 rounded-xl border border-border/80 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <span
@@ -41,7 +45,18 @@
         </div>
       </div>
 
-      <!-- Validation Messages -->
+      <!-- Interactive Timeline Bar -->
+      <SplitTimelineBar
+        :segments="segments"
+        :original-date="originalDate"
+        :orig-spans-midnight="origSpansMidnight"
+        :previous-entry="previousEntry"
+        :next-entry="nextEntry"
+        @move-divider="moveSplitDivider"
+        @shift-segment="shiftSegment"
+        @update-edge="onUpdateEdge"
+      />
+
       <div
         v-if="hasOverlapError"
         class="flex items-center gap-2 p-3 bg-danger/10 border border-danger/30 rounded-xl text-danger text-xs font-medium"
@@ -65,40 +80,43 @@
       </div>
 
       <!-- Segments -->
-      <div class="segments-container max-h-[55vh] overflow-y-auto space-y-2 pr-1">
+      <div class="segments-container max-h-[45vh] overflow-y-auto space-y-2 pr-1">
         <template
-          v-for="(segment, idx) in segments"
-          :key="segment.id"
+          v-for="(segIdx, renderPos) in displayIndices"
+          :key="segments[segIdx].id"
         >
           <split-entry-segment-card
-            v-model:segment="segments[idx]"
-            :is-first="idx === 0"
-            :is-last="idx === segments.length - 1"
+            v-model:segment="segments[segIdx]"
+            :index="segIdx"
+            :is-first="segIdx === 0"
+            :is-last="segIdx === segments.length - 1"
             :can-remove="segments.length > 1"
-            @insert-after="insertSegmentAfter(idx)"
-            @remove="removeSegment(idx)"
-            @snap-start="snapStart(idx)"
-            @snap-end="snapEnd(idx)"
-            @update-start="updateSegmentStart(idx)"
-            @update-end="updateSegmentEnd(idx)"
-            @update-duration="updateDuration(idx)"
-            @add-pause="addPause(idx)"
+            @insert-after="insertSegmentAfter(segIdx)"
+            @remove="removeSegment(segIdx)"
+            @snap-start="snapStart(segIdx)"
+            @snap-end="snapEnd(segIdx)"
+            @update-start="updateSegmentStart(segIdx)"
+            @update-end="updateSegmentEnd(segIdx)"
+            @update-duration="updateDuration(segIdx)"
+            @add-pause="addPause(segIdx)"
+            @drag-start="draggedSegIdx = segIdx"
+            @drop="onDropSegment(segIdx)"
           />
 
-          <!-- Gap Element between segments -->
+          <!-- Gap Pill -->
           <div
-            v-if="idx < segments.length - 1 && getGap(idx) > 0"
-            class="flex justify-center my-2"
+            v-if="renderPos < displayIndices.length - 1 && getGap(isAsc ? segIdx : segIdx - 1) > 0"
+            class="flex justify-center my-1.5"
           >
-            <span class="px-2.5 py-0.5 rounded-full text-xs bg-surface-variant text-text-muted border border-border">
-              Lücke: {{ formatDurationDisplay(getGap(idx), showSeconds) }}
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums bg-surface-variant/70 text-text-muted border border-border/80">
+              Lücke: {{ formatDurationDisplay(getGap(isAsc ? segIdx : segIdx - 1), showSeconds) }}
             </span>
           </div>
         </template>
       </div>
     </div>
 
-    <template #actions>
+    <template #footer>
       <AppButton
         variant="ghost"
         size="sm"
@@ -116,59 +134,72 @@
         Speichern
       </AppButton>
     </template>
-  </base-dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { AlertCircle, AlertTriangle } from 'lucide-vue-next';
-import BaseDialog from '../../../../core/components/BaseDialog.vue';
-import SplitEntrySegmentCard from './SplitEntrySegmentCard.vue';
-import TodoBadge from '../../components/TodoBadge.vue';
-import AppButton from '../../../../shared/ui/AppButton.vue';
-import { useSettings } from '../../../setting/composables/useSettings';
-import { formatDurationDisplay, parseUtcMs } from '../../composables/timeDurationHelpers';
-import { useSplitEntry } from '../composables/useSplitEntry';
-import moment from 'moment';
+import { computed, ref } from 'vue'
+import moment from 'moment'
+import { AlertCircle, AlertTriangle, Split } from 'lucide-vue-next'
+import AppDialog from '../../../../shared/ui/AppDialog.vue'
+import AppButton from '../../../../shared/ui/AppButton.vue'
+import SplitEntrySegmentCard from './SplitEntrySegmentCard.vue'
+import SplitTimelineBar from './SplitTimelineBar.vue'
+import TodoBadge from '../../components/TodoBadge.vue'
+import { useSettings } from '../../../setting/composables/useSettings'
+import { formatDurationDisplay, parseUtcMs } from '../../composables/timeDurationHelpers'
+import { useSplitEntry } from '../composables/useSplitEntry'
 
-const emit = defineEmits(['updated']);
-const { settings } = useSettings();
-const showSeconds = computed(() => settings.value.show_seconds === 'true');
-
+const emit = defineEmits(['updated'])
+const { settings } = useSettings()
+const showSeconds = computed(() => settings.value.show_seconds === 'true')
+const isAsc = computed(() => (settings.value.timeline_sort_order || 'desc') === 'asc')
+const draggedSegIdx = ref<number | null>(null)
 const {
-  show,
-  loading,
-  originalEntry,
-  segments,
-  open,
-  close,
-  save,
-  updateSegmentStart,
-  updateSegmentEnd,
-  updateDuration,
-  snapStart,
-  snapEnd,
-  insertSegmentAfter,
-  removeSegment,
-  addPause,
-  getGap,
-  hasOverlapError,
-  hasExternalOverlapError,
-  hasOutOFRangeWarning,
-  isValid,
-} = useSplitEntry(() => emit('updated'));
+  show, loading, originalEntry, originalDate, previousEntry, nextEntry, segments,
+  open, close, save, updateSegmentStart, updateSegmentEnd, updateDuration, snapStart, snapEnd,
+  insertSegmentAfter, removeSegment, addPause, moveSplitDivider, shiftSegment, swapSegmentContent,
+  getGap, hasOverlapError, hasExternalOverlapError, hasOutOFRangeWarning, isValid,
+} = useSplitEntry(() => emit('updated'))
+
+const displayIndices = computed(() => {
+  const indices = segments.value.map((_, i) => i)
+  return isAsc.value ? indices : indices.reverse()
+})
+
+const origSpansMidnight = computed(() =>
+  Boolean(
+    originalEntry.value?.end_time &&
+      moment(`${originalEntry.value.start_time}Z`).format('YYYY-MM-DD') !==
+        moment(`${originalEntry.value.end_time}Z`).format('YYYY-MM-DD')
+  )
+)
+
+const onUpdateEdge = (idx: number, edge: 'start' | 'end', newTimeStr: string) => {
+  if (!segments.value[idx]) return
+  segments.value[idx][edge] = newTimeStr
+  if (edge === 'start') updateSegmentStart(idx)
+  else updateSegmentEnd(idx)
+}
+
+const onDropSegment = (targetIdx: number) => {
+  if (draggedSegIdx.value !== null && draggedSegIdx.value !== targetIdx) {
+    swapSegmentContent(draggedSegIdx.value, targetIdx)
+  }
+  draggedSegIdx.value = null
+}
 
 const formatTime = (isoString?: string | null) => {
-  if (!isoString) return 'Jetzt';
-  return moment(`${isoString}Z`).format(showSeconds.value ? 'HH:mm:ss' : 'HH:mm');
-};
+  if (!isoString) return 'Jetzt'
+  return moment(`${isoString}Z`).format(showSeconds.value ? 'HH:mm:ss' : 'HH:mm')
+}
 
 const originalDurationSeconds = computed(() => {
-  if (!originalEntry.value) return 0;
-  const startMs = parseUtcMs(originalEntry.value.start_time);
-  const endMs = originalEntry.value.end_time ? parseUtcMs(originalEntry.value.end_time) : Date.now();
-  return Math.max(0, Math.floor((endMs - startMs) / 1000));
-});
+  if (!originalEntry.value) return 0
+  const startMs = parseUtcMs(originalEntry.value.start_time)
+  const endMs = originalEntry.value.end_time ? parseUtcMs(originalEntry.value.end_time) : Date.now()
+  return Math.max(0, Math.floor((endMs - startMs) / 1000))
+})
 
-defineExpose({ open });
+defineExpose({ open })
 </script>

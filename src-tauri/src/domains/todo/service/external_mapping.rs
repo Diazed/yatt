@@ -1,4 +1,4 @@
-use super::super::models::{parse_json_string_vec, Todo, TodoStatus};
+use super::super::models::{parse_all_mapping_values, Todo, TodoStatus};
 
 pub(super) fn compute_local_completed_while_gitlab_open(
     existing: &Todo,
@@ -46,7 +46,7 @@ pub fn match_status_for_gitlab_labels(
             if !prefer_non_todo && !is_todo_role {
                 continue;
             }
-            let mapped = parse_json_string_vec(status.gitlab_labels_json.as_deref());
+            let mapped = parse_all_mapping_values(status.gitlab_labels_json.as_deref());
             if mapped.iter().any(|m| {
                 let needle = m.trim().to_lowercase();
                 normalized_labels.iter().any(|l| l == &needle)
@@ -77,7 +77,7 @@ pub fn match_status_for_jira_status(
             if !prefer_non_todo && !is_todo_role {
                 continue;
             }
-            let mapped = parse_json_string_vec(status.jira_statuses_json.as_deref());
+            let mapped = parse_all_mapping_values(status.jira_statuses_json.as_deref());
             if mapped.iter().any(|m| m.trim().to_lowercase() == normalized) {
                 return Some(status.id.clone());
             }

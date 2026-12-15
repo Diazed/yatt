@@ -150,19 +150,20 @@ fn compute_gitlab_status_label_diff_removes_old_and_avoids_duplicate_target() {
     let target = vec!["Review".to_string()];
     let existing = vec!["in progress".to_string(), "bug".to_string()];
 
-    let (remove, should_add) = compute_gitlab_status_label_diff(&prev, &target, &existing);
+    let (remove, should_add) =
+        compute_gitlab_status_label_diff(&prev, &target, &target, &existing);
     assert_eq!(remove, vec!["in progress"]);
     assert!(should_add);
 
     let existing_with_target = vec!["REVIEW".to_string(), "Doing".to_string()];
     let (remove2, should_add2) =
-        compute_gitlab_status_label_diff(&prev, &target, &existing_with_target);
+        compute_gitlab_status_label_diff(&prev, &target, &target, &existing_with_target);
     assert_eq!(remove2, vec!["Doing"]);
     assert!(!should_add2);
 
     let shared_target = vec!["Doing".to_string()];
     let (remove3, should_add3) =
-        compute_gitlab_status_label_diff(&prev, &shared_target, &existing_with_target);
+        compute_gitlab_status_label_diff(&prev, &shared_target, &shared_target, &existing_with_target);
     assert!(remove3.is_empty());
     assert!(!should_add3);
 }

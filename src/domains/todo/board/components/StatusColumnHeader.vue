@@ -1,9 +1,6 @@
 <template>
   <div class="px-3 py-2.5 border-b border-border bg-surface-variant/30 rounded-t-xl shrink-0">
-    <div
-      v-if="!editing"
-      class="space-y-1.5"
-    >
+    <div class="space-y-1.5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <GripVertical
@@ -53,12 +50,12 @@
               <ChevronRight class="w-3.5 h-3.5" />
             </button>
           </AppTooltip>
-          <AppTooltip text="Spalte bearbeiten &amp; Label/Status-Mapping">
+          <AppTooltip text="Spalte konfigurieren">
             <button
               type="button"
               aria-label="Spalte bearbeiten"
               class="btn-icon p-1 text-text-muted hover:text-primary"
-              @click="editing = true"
+              @click="emit('open-config')"
             >
               <Pencil class="w-3.5 h-3.5" />
             </button>
@@ -80,33 +77,28 @@
       </div>
 
       <div
-        v-if="editMode && (status.gitlab_labels.length > 0 || status.jira_statuses.length > 0)"
+        v-if="editMode && mappingBadges.length > 0"
         class="flex flex-wrap gap-1 pt-0.5"
       >
-        <span
-          v-for="lbl in status.gitlab_labels"
-          :key="`gl-${lbl}`"
-          class="px-1.5 py-0.25 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 text-[10px] font-medium"
+        <button
+          v-for="badge in mappingBadges"
+          :key="badge.key"
+          type="button"
+          :title="badge.auto_apply ? undefined : 'Nur Zuordnung (wird nicht automatisch angewendet)'"
+          :class="[
+            'inline-flex items-center gap-1 px-1.5 py-0.25 rounded text-[10px] font-medium cursor-pointer transition hover:opacity-85',
+            badge.badgeClass,
+          ]"
+          @click="emit('open-config')"
         >
-          GL: {{ lbl }}
-        </span>
-        <span
-          v-for="jst in status.jira_statuses"
-          :key="`jira-${jst}`"
-          class="px-1.5 py-0.25 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px] font-medium"
-        >
-          Jira: {{ jst }}
-        </span>
+          <Eye
+            v-if="!badge.auto_apply"
+            class="w-2.5 h-2.5 shrink-0"
+          />
+          {{ badge.prefix }}: {{ badge.value }}
+        </button>
       </div>
     </div>
-
-    <StatusColumnEditForm
-      v-else
-      :status="status"
-      :mapping-options="mappingOptions"
-      @save="handleSave"
-      @cancel="editing = false"
-    />
 
     <ConfirmDialog ref="confirmRef" />
   </div>
@@ -114,12 +106,11 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { ChevronLeft, ChevronRight, GripVertical, Pencil, Trash2 } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Eye, GripVertical, Pencil, Trash2 } from 'lucide-vue-next';
 import ConfirmDialog from '../../../../core/components/ConfirmDialog.vue';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
-import StatusColumnEditForm, { type ColumnEditPayload } from './StatusColumnEditForm.vue';
 import type { ColumnMappingOptions } from '../composables/externalTodoHelpers';
-import type { TodoStatus } from '../../api';
+import type { StatusMappingRule, TodoStatus } from '../../api';
 
 const props = withDefaults(
   defineProps<{
@@ -137,12 +128,28 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  (e: 'rename', payload: ColumnEditPayload): void;
   (e: 'move', direction: 'left' | 'right'): void;
   (e: 'delete'): void;
+  (e: 'open-config'): void;
 }>();
 
-const editing = ref(false);
+const buildBadges = (
+  rules: StatusMappingRule[] | undefined,
+  fallback: string[] | undefined,
+  prefix: 'GL' | 'Jira'
+) => {
+  const list = rules && rules.length > 0 ? rules : (fallback ?? []).map((value) => ({ value, auto_apply: true }));
+  const isGl = prefix === 'GL';
+  const solid = isGl ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400';
+  const dashed = isGl ? 'border border-dashed border-orange-500/50 text-orange-600 dark:text-orange-400 bg-orange-500/5' : 'border border-dashed border-blue-500/50 text-blue-600 dark:text-blue-400 bg-blue-500/5';
+  return list.map((r) => ({ key: `${prefix}-${r.value}`, prefix, value: r.value, auto_apply: r.auto_apply, badgeClass: r.auto_apply ? solid : dashed }));
+};
+
+const mappingBadges = computed(() => [
+  ...(props.mappingOptions.hasGitLab ? buildBadges(props.status.gitlab_label_rules, props.status.gitlab_labels, 'GL') : []),
+  ...(props.mappingOptions.hasJira ? buildBadges(props.status.jira_status_rules, props.status.jira_statuses, 'Jira') : []),
+]);
+
 const confirmRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 const bumping = ref(false);
 let bumpTimer: ReturnType<typeof setTimeout> | null = null;
@@ -162,12 +169,6 @@ watch(() => props.count, (next, prev) => {
   }
 });
 onBeforeUnmount(() => { if (bumpTimer) clearTimeout(bumpTimer); });
-watch(() => props.editMode, (active) => { if (!active) editing.value = false; });
-
-const handleSave = (payload: ColumnEditPayload) => {
-  emit('rename', payload);
-  editing.value = false;
-};
 
 const confirmDelete = async () => {
   const ok = await confirmRef.value?.open(

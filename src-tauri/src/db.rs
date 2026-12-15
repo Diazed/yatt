@@ -11,14 +11,25 @@ pub const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations");
 
 static MIGRATION_INIT: Once = Once::new();
 static DB_PATH: OnceLock<PathBuf> = OnceLock::new();
+static APP_DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn init_database(app_data_dir: PathBuf) -> Result<(), String> {
     fs::create_dir_all(&app_data_dir)
         .map_err(|e| format!("Failed to create app data directory: {}", e))?;
+    let _ = APP_DATA_DIR.set(app_data_dir.clone());
     let db_file = app_data_dir.join("yatt.sqlite");
     let _ = DB_PATH.set(db_file);
     let _ = establish_connection();
     Ok(())
+}
+
+pub fn attachments_dir() -> PathBuf {
+    let dir = APP_DATA_DIR
+        .get()
+        .map(|d| d.join("attachments"))
+        .unwrap_or_else(|| std::env::temp_dir().join("yatt_test_attachments"));
+    let _ = fs::create_dir_all(&dir);
+    dir
 }
 
 fn resolve_database_url() -> String {

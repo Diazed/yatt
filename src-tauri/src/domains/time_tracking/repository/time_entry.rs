@@ -90,51 +90,94 @@ pub fn stop_time_entry(
         .map_err(Into::into)
 }
 
+pub struct UpdateTimeEntryPatch<'a> {
+    pub activity_id: Option<&'a str>,
+    pub start_time: NaiveDateTime,
+    pub end_time: Option<NaiveDateTime>,
+    pub note: Option<&'a str>,
+    pub todo_id: Option<&'a str>,
+    pub meeting_id: Option<&'a str>,
+    pub update_links: bool,
+}
+
 pub fn update_time_entry(
     conn: &mut SqliteConnection,
     id: &str,
-    activity_id: Option<&str>,
-    start_time: NaiveDateTime,
-    end_time: Option<NaiveDateTime>,
-    note: Option<&str>,
-    todo_id: Option<&str>,
+    patch: UpdateTimeEntryPatch<'_>,
 ) -> Result<TimeEntry, AppError> {
     let query = time_entries::table.filter(time_entries::id.eq(id));
 
-    match activity_id {
-        Some(aid) => diesel::update(query)
-            .set((
-                time_entries::activity_id.eq(aid),
-                time_entries::start_time.eq(start_time),
-                time_entries::end_time.eq(end_time),
-                time_entries::note.eq(note),
-                time_entries::todo_id.eq(todo_id),
-            ))
-            .returning(TimeEntry::as_returning())
-            .get_result(conn)
-            .map_err(Into::into),
-        None => match todo_id {
-            Some(tid) => diesel::update(query)
+    if patch.update_links {
+        return match patch.activity_id {
+            Some(aid) => diesel::update(query)
                 .set((
-                    time_entries::start_time.eq(start_time),
-                    time_entries::end_time.eq(end_time),
-                    time_entries::note.eq(note),
-                    time_entries::todo_id.eq(Some(tid)),
+                    time_entries::activity_id.eq(aid),
+                    time_entries::start_time.eq(patch.start_time),
+                    time_entries::end_time.eq(patch.end_time),
+                    time_entries::note.eq(patch.note),
+                    time_entries::todo_id.eq(patch.todo_id),
+                    time_entries::meeting_id.eq(patch.meeting_id),
                 ))
                 .returning(TimeEntry::as_returning())
                 .get_result(conn)
                 .map_err(Into::into),
             None => diesel::update(query)
                 .set((
-                    time_entries::start_time.eq(start_time),
-                    time_entries::end_time.eq(end_time),
-                    time_entries::note.eq(note),
+                    time_entries::start_time.eq(patch.start_time),
+                    time_entries::end_time.eq(patch.end_time),
+                    time_entries::note.eq(patch.note),
+                    time_entries::todo_id.eq(patch.todo_id),
+                    time_entries::meeting_id.eq(patch.meeting_id),
                 ))
                 .returning(TimeEntry::as_returning())
                 .get_result(conn)
                 .map_err(Into::into),
-        },
+        };
     }
+
+    // Backwards-compatible partial update when update_links is false:
+    // preserve existing todo_id/meeting_id when omitted (None).
+    let updated = match patch.activity_id {
+        Some(aid) => diesel::update(query)
+            .set((
+                time_entries::activity_id.eq(aid),
+                time_entries::start_time.eq(patch.start_time),
+                time_entries::end_time.eq(patch.end_time),
+                time_entries::note.eq(patch.note),
+                time_entries::todo_id.eq(patch.todo_id),
+            ))
+            .returning(TimeEntry::as_returning())
+            .get_result(conn)?,
+        None => match patch.todo_id {
+            Some(tid) => diesel::update(query)
+                .set((
+                    time_entries::start_time.eq(patch.start_time),
+                    time_entries::end_time.eq(patch.end_time),
+                    time_entries::note.eq(patch.note),
+                    time_entries::todo_id.eq(Some(tid)),
+                ))
+                .returning(TimeEntry::as_returning())
+                .get_result(conn)?,
+            None => diesel::update(query)
+                .set((
+                    time_entries::start_time.eq(patch.start_time),
+                    time_entries::end_time.eq(patch.end_time),
+                    time_entries::note.eq(patch.note),
+                ))
+                .returning(TimeEntry::as_returning())
+                .get_result(conn)?,
+        },
+    };
+
+    if let Some(mid) = patch.meeting_id {
+        return diesel::update(time_entries::table.filter(time_entries::id.eq(id)))
+            .set(time_entries::meeting_id.eq(Some(mid)))
+            .returning(TimeEntry::as_returning())
+            .get_result(conn)
+            .map_err(Into::into);
+    }
+
+    Ok(updated)
 }
 
 pub fn update_time_entry_merge_fields(
@@ -143,12 +186,14 @@ pub fn update_time_entry_merge_fields(
     end_time: Option<NaiveDateTime>,
     note: Option<&str>,
     todo_id: Option<&str>,
+    meeting_id: Option<&str>,
 ) -> Result<(), AppError> {
     diesel::update(time_entries::table.filter(time_entries::id.eq(id)))
         .set((
             time_entries::end_time.eq(end_time),
             time_entries::note.eq(note),
             time_entries::todo_id.eq(todo_id),
+            time_entries::meeting_id.eq(meeting_id),
         ))
         .execute(conn)?;
     Ok(())

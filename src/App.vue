@@ -37,7 +37,7 @@ import ActiveTimerWidget from './domains/time_tracking/components/ActiveTimerWid
 import PomodoroStatusWidget from './domains/time_tracking/pomodoro/components/PomodoroStatusWidget.vue'
 import BreakReminderBanner from './domains/time_tracking/pomodoro/components/BreakReminderBanner.vue'
 import ActiveNoteWidget from './domains/time_tracking/components/ActiveNoteWidget.vue'
-import AwayDialog from './domains/time_tracking/components/AwayDialog.vue'
+import AwayDialog from './domains/time_tracking/away_dialog/components/AwayDialog.vue'
 import SuspendDialog from './domains/time_tracking/suspend_dialog/components/SuspendDialog.vue'
 import AppCloseDialog from './domains/time_tracking/components/AppCloseDialog.vue'
 import MeetingTriggerPopup from './domains/meeting/alerts/components/MeetingTriggerPopup.vue'
@@ -69,14 +69,14 @@ const appCloseDialog = ref<InstanceType<typeof AppCloseDialog> | null>(null)
 const globalSearchDialog = ref<InstanceType<typeof GlobalSearchDialog> | null>(null)
 const quickCreateDialog = ref<InstanceType<typeof QuickCreateDialog> | null>(null)
 
-const idleTracker = useIdleTracker((awayMinutes, idleStart) => {
+const idleTracker = useIdleTracker((awayMinutes, idleStart, idleEnd) => {
   if (awayDialog.value) {
-    awayDialog.value.open(awayMinutes, idleStart)
+    awayDialog.value.open(awayMinutes, idleStart, idleEnd)
   }
 })
 
 useSuspendTracker((suspendStart, suspendEnd) => {
-  if (idleTracker.isAway.value) {
+  if (idleTracker.isAway.value || awayDialog.value?.isOpen) {
     // Wenn der Nutzer bereits vor dem Standby abwesend war, hat der AwayTracker Vorrang.
     // Wir ignorieren den SuspendTracker hier.
     return

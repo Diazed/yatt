@@ -2,47 +2,6 @@ import type { MockHandler, MockState, MockTodo } from './types'
 import { asOptStr, asStr, asStrArr, genId, toUtcNoZ } from './helpers'
 import { toTimelineDto } from './handlersTime'
 
-const createStatusHandlers = (state: MockState): Record<string, MockHandler> => ({
-  get_todo_statuses: () => [...state.todoStatuses].sort((a, b) => a.sort_order - b.sort_order),
-  create_todo_status: (args) => {
-    const status = {
-      id: genId('st'),
-      name: asStr(args.name),
-      color: asOptStr(args.color),
-      sort_order: state.todoStatuses.length,
-      system_role: null,
-      gitlab_labels: asStrArr(args.gitlabLabels),
-      jira_statuses: asStrArr(args.jiraStatuses),
-    }
-    state.todoStatuses.push(status)
-    return status
-  },
-  update_todo_status: (args) => {
-    const st = state.todoStatuses.find((s) => s.id === args.id)
-    if (st) {
-      Object.assign(st, {
-        name: asStr(args.name),
-        color: asOptStr(args.color),
-        ...(Array.isArray(args.gitlabLabels) ? { gitlab_labels: asStrArr(args.gitlabLabels) } : {}),
-        ...(Array.isArray(args.jiraStatuses) ? { jira_statuses: asStrArr(args.jiraStatuses) } : {}),
-      })
-    }
-    return st
-  },
-  reorder_todo_statuses: (args) => {
-    asStrArr(args.statusIds).forEach((id, idx) => {
-      const st = state.todoStatuses.find((s) => s.id === id)
-      if (st) st.sort_order = idx
-    })
-    return [...state.todoStatuses].sort((a, b) => a.sort_order - b.sort_order)
-  },
-  delete_todo_status: (args) => { state.todoStatuses = state.todoStatuses.filter((s) => s.id !== args.id) },
-  get_external_mapping_options: () => ({
-    gitlab_labels: ['backend', 'frontend', 'In Review', 'performance', 'bug'],
-    jira_statuses: ['To Do', 'In Progress', 'In Review', 'Done'],
-  }),
-})
-
 const shiftTodosForMove = (todos: MockTodo[], moved: MockTodo, targetStatusId: string, newOrder: number) => {
   const sameStatus = moved.status_id === targetStatusId
   const oldOrder = moved.sort_order
@@ -52,6 +11,12 @@ const shiftTodosForMove = (todos: MockTodo[], moved: MockTodo, targetStatusId: s
     else if (sameStatus && newOrder < oldOrder && other.sort_order >= newOrder && other.sort_order < oldOrder) other.sort_order += 1
     else if (sameStatus && newOrder > oldOrder && other.sort_order > oldOrder && other.sort_order <= newOrder) other.sort_order -= 1
   }
+}
+
+const cleanupTodoAttachments = (state: MockState, todoId: string) => {
+  const removedIds = new Set(state.todoAttachments.filter((a) => a.todo_id === todoId).map((a) => a.id))
+  state.todoAttachments = state.todoAttachments.filter((a) => a.todo_id !== todoId)
+  for (const id of removedIds) delete state.todoAttachmentData[id]
 }
 
 const createTodoCrudHandlers = (state: MockState): Record<string, MockHandler> => ({
@@ -127,7 +92,7 @@ const createTodoCrudHandlers = (state: MockState): Record<string, MockHandler> =
     state.entries.unshift(entry)
     return toTimelineDto(state, entry)
   },
-  delete_todo: (args) => { state.todos = state.todos.filter((t) => t.id !== args.id) },
+  delete_todo: (args) => { const id = asStr(args.id); state.todos = state.todos.filter((t) => t.id !== id); cleanupTodoAttachments(state, id) },
 })
 
 const createChecklistHandlers = (state: MockState): Record<string, MockHandler> => ({
@@ -149,7 +114,6 @@ const createChecklistHandlers = (state: MockState): Record<string, MockHandler> 
 })
 
 export const createTodoHandlers = (state: MockState): Record<string, MockHandler> => ({
-  ...createStatusHandlers(state),
   ...createTodoCrudHandlers(state),
   ...createChecklistHandlers(state),
 })

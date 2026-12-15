@@ -163,6 +163,18 @@ diesel::table! {
 }
 
 diesel::table! {
+    todo_attachments (id) {
+        id -> Text,
+        todo_id -> Text,
+        file_name -> Text,
+        mime_type -> Text,
+        size_bytes -> Integer,
+        storage_path -> Text,
+        created_at -> Timestamp,
+    }
+}
+
+diesel::table! {
     todo_checklist_items (id) {
         id -> Text,
         todo_id -> Text,
@@ -244,6 +256,7 @@ diesel::joinable!(time_entries -> activities (activity_id));
 diesel::joinable!(time_entries -> todos (todo_id));
 diesel::joinable!(time_entry_tags -> tags (tag_id));
 diesel::joinable!(time_entry_tags -> time_entries (time_entry_id));
+diesel::joinable!(todo_attachments -> todos (todo_id));
 diesel::joinable!(todo_checklist_items -> todos (todo_id));
 diesel::joinable!(todo_tags -> tags (tag_id));
 diesel::joinable!(todo_tags -> todos (todo_id));
@@ -270,6 +283,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     tags,
     time_entries,
     time_entry_tags,
+    todo_attachments,
     todo_checklist_items,
     todo_statuses,
     todo_tags,

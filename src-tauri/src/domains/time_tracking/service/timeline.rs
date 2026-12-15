@@ -1,7 +1,8 @@
 use chrono::{Duration, Local, NaiveDate, NaiveDateTime, TimeZone};
+use diesel::SqliteConnection;
 use crate::db;
 use crate::error::AppError;
-use super::super::models::TimelineEntryDto;
+use super::super::models::{AdjacentTimeEntriesDto, TimelineEntryDto};
 use super::super::repository;
 
 pub fn get_timeline_entries(limit: i64) -> Result<Vec<TimelineEntryDto>, AppError> {
@@ -41,4 +42,16 @@ pub fn get_time_entries_in_range(
 ) -> Result<Vec<TimelineEntryDto>, AppError> {
     let mut conn = db::establish_connection();
     repository::get_time_entries_in_range(&mut conn, start, end)
+}
+
+pub fn get_adjacent_time_entries_on_conn(
+    conn: &mut SqliteConnection,
+    entry_id: String,
+) -> Result<AdjacentTimeEntriesDto, AppError> {
+    repository::get_adjacent_time_entries(conn, &entry_id)
+}
+
+pub fn get_adjacent_time_entries(entry_id: String) -> Result<AdjacentTimeEntriesDto, AppError> {
+    let mut conn = db::establish_connection();
+    get_adjacent_time_entries_on_conn(&mut conn, entry_id)
 }

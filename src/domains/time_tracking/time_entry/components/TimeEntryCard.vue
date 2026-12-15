@@ -134,6 +134,7 @@
               :entry="entry"
               :all-entries="allEntries"
               @edit="editDialog = true"
+              @insert-after="emit('insert-after', entry)"
               @updated="emit('updated')"
             />
           </div>
@@ -144,6 +145,7 @@
     <time-entry-edit-dialog
       v-model="editDialog"
       :entry="entry"
+      :all-entries="allEntries"
       @updated="emit('updated')"
     />
   </div>
@@ -163,7 +165,7 @@ import DynamicLucideIcon from '../../../../shared/ui/DynamicLucideIcon.vue';
 import { CalendarClock, Coffee, FileText, Pause } from 'lucide-vue-next';
 
 const props = defineProps<{ entry: TimelineEntryDto; allEntries?: TimelineEntryDto[] }>();
-const emit = defineEmits(['updated']);
+const emit = defineEmits(['updated', 'insert-after']);
 
 const { settings } = useSettings();
 const showSeconds = computed(() => settings.value.show_seconds === 'true');

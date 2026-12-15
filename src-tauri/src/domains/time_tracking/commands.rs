@@ -1,5 +1,8 @@
 use crate::error::AppError;
-use super::models::{DayAdjustment, GapAction, Pause, SplitSegment, TimeEntry, TimelineEntryDto};
+use super::models::{
+    AdjacentTimeEntriesDto, DayAdjustment, GapAction, Pause, SplitSegment, TimeEntry,
+    TimelineEntryDto,
+};
 use super::service;
 
 #[tauri::command]
@@ -34,8 +37,17 @@ pub fn create_manual_time_entry(
     note: Option<String>,
     todo_id: Option<String>,
     meeting_id: Option<String>,
+    tag_ids: Option<Vec<String>>,
 ) -> Result<TimeEntry, AppError> {
-    service::create_manual_time_entry(activity_id, start_time, end_time, note, todo_id, meeting_id)
+    service::create_manual_time_entry(
+        activity_id,
+        start_time,
+        end_time,
+        note,
+        todo_id,
+        meeting_id,
+        tag_ids,
+    )
 }
 
 #[tauri::command]
@@ -64,6 +76,16 @@ pub fn update_pause(
 }
 
 #[tauri::command]
+pub fn create_pause(
+    time_entry_id: String,
+    start_time: String,
+    end_time: Option<String>,
+    counts_as_work: Option<bool>,
+) -> Result<Pause, AppError> {
+    service::create_pause(time_entry_id, start_time, end_time, counts_as_work)
+}
+
+#[tauri::command]
 pub fn delete_pause(id: String) -> Result<(), AppError> {
     service::delete_pause(id)
 }
@@ -76,8 +98,19 @@ pub fn update_time_entry(
     end_time: Option<String>,
     note: Option<String>,
     todo_id: Option<String>,
+    meeting_id: Option<String>,
+    update_links: Option<bool>,
 ) -> Result<TimeEntry, AppError> {
-    service::update_time_entry(id, activity_id, start_time, end_time, note, todo_id)
+    service::update_time_entry(
+        id,
+        activity_id,
+        start_time,
+        end_time,
+        note,
+        todo_id,
+        meeting_id,
+        update_links,
+    )
 }
 
 #[tauri::command]
@@ -103,6 +136,11 @@ pub fn remove_time_entry_tag(time_entry_id: String, tag_id: String) -> Result<()
 #[tauri::command]
 pub fn get_timeline_entries(limit: i64) -> Result<Vec<TimelineEntryDto>, AppError> {
     service::get_timeline_entries(limit)
+}
+
+#[tauri::command]
+pub fn get_adjacent_time_entries(entry_id: String) -> Result<AdjacentTimeEntriesDto, AppError> {
+    service::get_adjacent_time_entries(entry_id)
 }
 
 #[tauri::command]

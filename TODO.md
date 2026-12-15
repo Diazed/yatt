@@ -1,37 +1,37 @@
 # TODO & Feature-Ideen
 
 ## Bugs
-- [x] Polarlicht-Effekt sorgt im ToDo-Board ab und zu für eine horizontale Scrollbar
+- [x] **Time Entry Box**: Zeitanzeige neben der Tages-Progress-Bar aktualisiert sich nicht
+- [x] **Zeiteintrag bearbeiten**: Sortierung aus den Einstellungen wird beim Bearbeiten eines Zeiteintrags nicht berücksichtigt
+- [x] **Überschneidungsprüfung**: Erkennt nicht korrekt, wenn ein kompletter Task genau in eine freie Lücke passt
+- [x] **Abwesenheitserkennung**: Verzögerung untersuchen und beheben (hat in der Mittagspause ca. 10 Minuten zu spät ausgelöst)
+- [x] **Todo-Ansicht**: Beschreibung wird in der Markdown-Box im „Schreiben“-Modus statt im Ansichtsmodus angezeigt (sollte sich mit der Trennung von View- und Edit-Modus erledigen)
+
+## Zeiterfassung & Time Entries
+- [x] Beim Bearbeiten eines Time Entrys auch den vorherigen und nachfolgenden Eintrag als Kontext anzeigen
+- [x] Intuitiven Weg schaffen, um einen neuen Zeitblock gezielt irgendwo einzufügen (z. B. in Lücken zwischen Einträgen)
+- [x] Verknüpfte Meetings oder Todos nachträglich zu einem Time Entry hinzufügen und daraus entfernen können
+- [x] Mehr Drag-and-Drop-Unterstützung beim Editieren und Splitten von Time Entries (z. B. Zeiten/Blöcke verschieben)
+
+## Abwesenheit & Pausen
+- [x] In Dialogen (z. B. Abwesenheits-/Rückkehr-Dialog) anbieten, eine Abwesenheit als „Kaffeepause“ (zählt als Arbeitszeit) zu buchen, sofern sie unter 15 Minuten liegt – die Dauer (< 15 Min.) soll primär bestimmen, welche Optionen angeboten werden
+- [x] Verhalten der Abwesenheitserkennung (und zugehöriger Dialoge) klären und sauber umsetzen, wenn der Pausenmodus bereits aktiv ist
+
+## Todos & Board
+- [x] Todo-Spalten mit Labels und Jira-Status unterstützen, die *nicht* automatisch angewendet werden
+- [x] Bilder in TODOs allgemein unterstützen
+- [x] Edit- und View-Modus bei TODOs trennen (Leseansicht vs. explizites Bearbeiten)
+
+## GitLab & Jira Integration
+- [ ] Insecure-Verbindungen zu GitLab und Jira erlauben (z. B. selbstsignierte Zertifikate / HTTP)
+- [ ] Bilder aus GitLab (Issues/Kommentare) anzeigen
+- [ ] GitLab-Ticket-Kennung im Format `group/repo#111` mit einem Klick schnell kopierbar machen
+- [ ] Im Ticket auch die zugehörigen Commit-Infos anzeigen (analog zur Online-Ansicht)
+- [ ] Deutlich anzeigen, wenn ein ganzes GitLab-Issue als „Confidential“ markiert ist, und in diesem Fall den Confidential-Schalter bei Kommentaren ausblenden
+- [ ] Der Auto-Sync Intervall für GitLab und Jira ist aktuell unter dem "GitLab" Bereich aber ist eigentlich ja übergeordnet.
 
 ## Reporting
-- [x] Reporting-Zellen per Doppelklick in die Zwischenablage kopieren
-- [x] Reporting-Zeilen in die Zwischenablage kopieren, um sie direkt in Excel einzufügen
-- [x] Reporting-Tabelle als CSV herunterladen
-- [x] Einstellung für amerikanisches vs. europäisches Zahlenformat (Dezimaltrennzeichen: Punkt vs. Komma)
-
-## Keybindings
-- [x] `Strg + P` – Pause umschalten (Toggle)
-- [x] `Strg + E` – Aktuellen Task beenden
-- [x] `Strg + K` – Globale Suche nach Tätigkeiten und Tasks zum direkten Starten
-- [x] `Strg + A` – Neues Projekt / Tag / Tätigkeit / Todo / Meeting hinzufügen
-
-## System Tray & Einstellungen
-- [x] Einstellung für das Minimieren ins System Tray
-- [x] Einstellung für das Minimieren ins System Tray beim Klicken auf Schließen
+- [ ] Reporting-Paging nach Zeitabschnitten (Tage / Woche / Monat)
 
 ## UI & UX
-- [x] Werte in Klammern aus Graphing-Texten entfernen
-- [x] Meeting-Info („In X fängt Meeting an“) mit Glassmorphism-Effekt ausstatten
-- [x] ActiveTimer-Footer-Bar: Parallel zum „Erledigt“-Button einen Button hinzufügen, der ein laufendes Meeting beendet und zu der vorherigen Aktivität zurückkehrt
-
-## Zeiterfassung & Zeitschätzung
-- [x] Sekunden unterstützen (nicht nur Minuten)
-- [x] Tool / Auswertung zur Verbesserung von Zeitschätzungen anhand echter Erfahrungen (z. B. „Bei langen Tasks oft zu lange geschätzt“, „Generell oft zu kurz geschätzt“ oder projektbezogen „In Projekt X 95 % innerhalb der Schätzung“)
-
-## Pomodoro & Pausen
-- [x] Pomodoro-Modus, bei dem die Pausen als Arbeitszeit zählen
-- [x] Hinweise anzeigen, wenn zu wenig Pausen gemacht wurden
-- [x] Erinnerungen/Hinweise, dass man nicht durcharbeiten muss und regelmäßige Ruhephasen braucht
-
-## Integrationen
-- [ ] In YATT erstellte Todos wahlweise auch direkt in GitLab oder Jira anlegen (?)
+- [ ] Wichtige Dialoge immer ganz oben / im Vordergrund anzeigen - Also wenn ich ein ticket vor meiner abwesenheit offen hatte soll der abwesenheits dialog da drüber liegen

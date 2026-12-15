@@ -5,7 +5,7 @@ use crate::db;
 use crate::domains::time_tracking::service::current_time;
 use crate::error::AppError;
 use super::super::models::{
-    normalize_mapping_list, parse_json_string_vec, TodoStatus, TodoStatusDto,
+    normalize_mapping_rules, parse_json_string_vec, StatusMappingRule, TodoStatus, TodoStatusDto,
 };
 use super::super::repository;
 use super::external_mapping::{match_status_for_gitlab_labels, match_status_for_jira_status};
@@ -28,6 +28,8 @@ pub fn create_todo_status_on_conn(
     color: Option<String>,
     gitlab_labels: Option<Vec<String>>,
     jira_statuses: Option<Vec<String>>,
+    gitlab_label_rules: Option<Vec<StatusMappingRule>>,
+    jira_status_rules: Option<Vec<StatusMappingRule>>,
 ) -> Result<TodoStatusDto, AppError> {
     let created = conn.transaction(|conn| {
         let statuses = repository::get_todo_statuses(conn)?;
@@ -53,8 +55,8 @@ pub fn create_todo_status_on_conn(
             color,
             sort_order: insert_order,
             system_role: None,
-            gitlab_labels_json: normalize_mapping_list(gitlab_labels),
-            jira_statuses_json: normalize_mapping_list(jira_statuses),
+            gitlab_labels_json: normalize_mapping_rules(gitlab_label_rules, gitlab_labels).flatten(),
+            jira_statuses_json: normalize_mapping_rules(jira_status_rules, jira_statuses).flatten(),
         };
         repository::create_todo_status(conn, new_status)
     })?;
@@ -66,9 +68,19 @@ pub fn create_todo_status(
     color: Option<String>,
     gitlab_labels: Option<Vec<String>>,
     jira_statuses: Option<Vec<String>>,
+    gitlab_label_rules: Option<Vec<StatusMappingRule>>,
+    jira_status_rules: Option<Vec<StatusMappingRule>>,
 ) -> Result<TodoStatusDto, AppError> {
     let mut conn = db::establish_connection();
-    create_todo_status_on_conn(&mut conn, name, color, gitlab_labels, jira_statuses)
+    create_todo_status_on_conn(
+        &mut conn,
+        name,
+        color,
+        gitlab_labels,
+        jira_statuses,
+        gitlab_label_rules,
+        jira_status_rules,
+    )
 }
 
 pub fn reapply_external_status_mappings_on_conn(
@@ -113,6 +125,7 @@ pub fn reapply_external_status_mappings_on_conn(
     Ok(moved)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn update_todo_status_on_conn(
     conn: &mut SqliteConnection,
     id: String,
@@ -120,17 +133,18 @@ pub fn update_todo_status_on_conn(
     color: Option<String>,
     gitlab_labels: Option<Vec<String>>,
     jira_statuses: Option<Vec<String>>,
+    gitlab_label_rules: Option<Vec<StatusMappingRule>>,
+    jira_status_rules: Option<Vec<StatusMappingRule>>,
 ) -> Result<TodoStatusDto, AppError> {
     let existing = repository::get_todo_status_by_id(conn, &id)?;
-    let has_mapping_update = gitlab_labels.is_some() || jira_statuses.is_some();
-    let gitlab_json = match gitlab_labels {
-        Some(list) => normalize_mapping_list(Some(list)),
-        None => existing.gitlab_labels_json,
-    };
-    let jira_json = match jira_statuses {
-        Some(list) => normalize_mapping_list(Some(list)),
-        None => existing.jira_statuses_json,
-    };
+    let has_mapping_update = gitlab_labels.is_some()
+        || jira_statuses.is_some()
+        || gitlab_label_rules.is_some()
+        || jira_status_rules.is_some();
+    let gitlab_json = normalize_mapping_rules(gitlab_label_rules, gitlab_labels)
+        .unwrap_or(existing.gitlab_labels_json);
+    let jira_json = normalize_mapping_rules(jira_status_rules, jira_statuses)
+        .unwrap_or(existing.jira_statuses_json);
     let updated = repository::update_todo_status(
         conn,
         &id,
@@ -145,15 +159,27 @@ pub fn update_todo_status_on_conn(
     Ok(TodoStatusDto::from(updated))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn update_todo_status(
     id: String,
     name: String,
     color: Option<String>,
     gitlab_labels: Option<Vec<String>>,
     jira_statuses: Option<Vec<String>>,
+    gitlab_label_rules: Option<Vec<StatusMappingRule>>,
+    jira_status_rules: Option<Vec<StatusMappingRule>>,
 ) -> Result<TodoStatusDto, AppError> {
     let mut conn = db::establish_connection();
-    update_todo_status_on_conn(&mut conn, id, name, color, gitlab_labels, jira_statuses)
+    update_todo_status_on_conn(
+        &mut conn,
+        id,
+        name,
+        color,
+        gitlab_labels,
+        jira_statuses,
+        gitlab_label_rules,
+        jira_status_rules,
+    )
 }
 
 pub fn reorder_todo_statuses_on_conn(

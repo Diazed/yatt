@@ -123,3 +123,66 @@ fn split_time_entry_rejects_empty_or_invalid_segments_without_deleting_original(
     assert_eq!(remaining.len(), 1);
     assert_eq!(remaining[0].id, "orig-entry");
 }
+
+#[test]
+fn split_time_entry_uses_segment_meeting_id_without_inheriting_original() {
+    let mut conn = setup_in_memory_db();
+    seed_project_activities_and_tags(&mut conn);
+
+    diesel::RunQueryDsl::execute(
+        diesel::sql_query(
+            "INSERT INTO meetings (id, name, days_of_week, start_time, auto_stop) VALUES ('meet-orig', 'Orig', '[]', '09:00', 0)",
+        ),
+        &mut conn,
+    )
+    .unwrap();
+
+    let start = parse_datetime_str("2026-12-07T08:00:00").unwrap();
+    let mid = parse_datetime_str("2026-12-07T09:00:00").unwrap();
+    let end = parse_datetime_str("2026-12-07T10:00:00").unwrap();
+
+    repository::create_time_entry(
+        &mut conn,
+        TimeEntry {
+            id: "orig-m".to_string(),
+            activity_id: "a1".to_string(),
+            start_time: start,
+            end_time: Some(end),
+            note: None,
+            todo_id: None,
+            meeting_id: Some("meet-orig".to_string()),
+        },
+    )
+    .unwrap();
+
+    split_time_entry_on_conn(
+        &mut conn,
+        "orig-m",
+        vec![
+            SplitSegment {
+                activity_id: "a1".to_string(),
+                start_time: start,
+                end_time: mid,
+                todo_id: None,
+                meeting_id: Some("meet-orig".to_string()),
+                tag_ids: vec![],
+                pauses: vec![],
+            },
+            SplitSegment {
+                activity_id: "a1".to_string(),
+                start_time: mid,
+                end_time: end,
+                todo_id: None,
+                meeting_id: None,
+                tag_ids: vec![],
+                pauses: vec![],
+            },
+        ],
+    )
+    .unwrap();
+
+    let entries = repository::get_time_entries(&mut conn, "a1").unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].meeting_id.as_deref(), Some("meet-orig"));
+    assert_eq!(entries[1].meeting_id, None);
+}

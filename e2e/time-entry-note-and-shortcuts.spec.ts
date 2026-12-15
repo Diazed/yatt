@@ -59,6 +59,64 @@ test.describe('TimeEntryEditDialog Pauses & Tags', () => {
     expect((await getMockState(page)).entries.find((e) => e.id === 'entry-1')?.pauses.length).toBe(0)
     assertNoErrors()
   })
+
+  test('sorts pauses in TimeEntryEditDialog according to timeline_sort_order (desc vs asc)', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await gotoApp(page)
+
+    await page.evaluate(() => {
+      const s = window.__YATT_DEV_MOCK__?.getState()
+      if (!s) return
+      const today = new Date().toISOString().slice(0, 10)
+      const entry = s.entries.find((e) => e.id === 'entry-1')
+      if (entry) {
+        entry.pauses = [
+          {
+            id: 'p-early',
+            time_entry_id: 'entry-1',
+            start_time: `${today}T09:10:00`,
+            end_time: `${today}T09:15:00`,
+            counts_as_work: false,
+          },
+          {
+            id: 'p-late',
+            time_entry_id: 'entry-1',
+            start_time: `${today}T09:40:00`,
+            end_time: `${today}T09:45:00`,
+            counts_as_work: false,
+          },
+        ]
+      }
+      window.dispatchEvent(new Event('timer-updated'))
+    })
+
+    // 1. Default 'desc': later pause first
+    await page.getByText('UI & Frontend').first().click()
+    const dialog = dialogByTitle(page, 'Eintrag bearbeiten')
+    await expect(dialog).toBeVisible()
+    const spinDesc = dialog.locator('[role="spinbutton"]')
+    const firstDescMin = Number(await spinDesc.nth(5).innerText())
+    const secondDescMin = Number(await spinDesc.nth(9).innerText())
+    expect(firstDescMin > secondDescMin).toBe(true)
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(dialog).toBeHidden()
+
+    // 2. 'asc': earlier pause first (switch via Settings UI so useSettings() updates reactively)
+    await page.getByRole('link', { name: 'Einstellungen' }).click()
+    await page.getByRole('button', { name: 'Verhalten' }).click()
+    await page.locator('button[role="combobox"]', { hasText: 'Neueste zuerst' }).click()
+    await page.getByRole('option', { name: /Älteste zuerst/i }).click()
+    await page.getByRole('link', { name: 'Dashboard' }).click()
+    await page.getByText('UI & Frontend').first().click()
+    await expect(dialog).toBeVisible()
+    const spinAsc = dialog.locator('[role="spinbutton"]')
+    const firstAscMin = Number(await spinAsc.nth(5).innerText())
+    const secondAscMin = Number(await spinAsc.nth(9).innerText())
+    expect(firstAscMin < secondAscMin).toBe(true)
+    assertNoErrors()
+  })
 })
 
 test.describe('ActiveNoteWidget & Global Keyboard Shortcuts', () => {

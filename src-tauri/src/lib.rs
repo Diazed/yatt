@@ -67,6 +67,7 @@ pub fn run() {
             let app_data_dir = app.path().app_data_dir()?;
             db::init_database(app_data_dir)?;
             tray::setup_tray(app)?;
+            system::start_idle_monitor(app.handle().clone());
 
             let launched_via_autostart = std::env::args().any(|arg| arg == "--autostart");
             if launched_via_autostart {
@@ -127,8 +128,10 @@ pub fn run() {
             domains::time_tracking::commands::start_pause,
             domains::time_tracking::commands::stop_pause,
             domains::time_tracking::commands::update_pause,
+            domains::time_tracking::commands::create_pause,
             domains::time_tracking::commands::delete_pause,
             domains::time_tracking::commands::get_timeline_entries,
+            domains::time_tracking::commands::get_adjacent_time_entries,
             domains::time_tracking::commands::get_today_time_entries,
             domains::time_tracking::commands::create_manual_time_entry,
             domains::time_tracking::commands::process_contiguous_entries,
@@ -157,6 +160,10 @@ pub fn run() {
             domains::todo::commands::assign_todo_activity,
             domains::todo::commands::start_todo_timer,
             domains::todo::commands::delete_todo,
+            domains::todo::commands::save_todo_attachment,
+            domains::todo::commands::get_todo_attachments,
+            domains::todo::commands::get_todo_attachment_data,
+            domains::todo::commands::delete_todo_attachment,
             domains::todo::commands::add_todo_checklist_item,
             domains::todo::commands::update_todo_checklist_item,
             domains::todo::commands::delete_todo_checklist_item,

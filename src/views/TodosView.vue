@@ -50,7 +50,7 @@
         @assign-to-me="assignTodoToMe"
         @delete-todo="removeTodo"
         @create-column="createColumn"
-        @rename-column="renameColumn"
+        @update-column-config="updateColumnConfig"
         @move-column="moveColumn"
         @reorder-column="reorderColumns"
         @delete-column="removeColumn"
@@ -163,7 +163,7 @@ const {
   removeTodo,
   assignTodoToMe,
   createColumn,
-  renameColumn,
+  updateColumnConfig,
   moveColumn,
   reorderColumns,
   removeColumn,

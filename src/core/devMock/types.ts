@@ -4,6 +4,7 @@ import type {
   MockJiraConnection,
   MockJiraProject,
   MockTodo,
+  MockTodoAttachment,
   MockTodoStatus,
 } from './typesIntegrations'
 
@@ -39,6 +40,7 @@ export interface MockTimeEntry {
   end_time: string | null
   note: string | null
   todo_id: string | null
+  meeting_id?: string | null
   tag_ids: string[]
   pauses: MockPause[]
 }
@@ -54,6 +56,8 @@ export interface MockTimelineEntry {
   todo_id: string | null
   todo_title: string | null
   todo_gitlab_iid: number | null
+  meeting_id?: string | null
+  meeting_name?: string | null
   start_time: string
   end_time: string | null
   note: string | null
@@ -89,6 +93,8 @@ export interface MockState {
   meetings: MockMeeting[]
   todoStatuses: MockTodoStatus[]
   todos: MockTodo[]
+  todoAttachments: MockTodoAttachment[]
+  todoAttachmentData: Record<string, string>
   gitlabConnections: MockGitLabConnection[]
   gitlabRepos: MockGitLabRepo[]
   jiraConnections: MockJiraConnection[]

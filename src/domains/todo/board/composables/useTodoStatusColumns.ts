@@ -5,6 +5,7 @@ import {
   updateTodoStatus,
   reorderTodoStatuses,
   deleteTodoStatus,
+  type StatusMappingRule,
   type TodoStatus,
 } from '../../api';
 import { formatAppError } from './todoHelpers';
@@ -47,6 +48,21 @@ const moveIdToTarget = (
   return next;
 };
 
+const updateStatusAndReload = async (
+  deps: StatusColumnsDeps,
+  payload: Parameters<typeof updateTodoStatus>[0]
+): Promise<boolean> => {
+  const trimmed = payload.name?.trim();
+  if (!trimmed) return false;
+  const res = await updateTodoStatus({ ...payload, name: trimmed })();
+  if (E.isRight(res)) {
+    await deps.reloadTodos();
+    return true;
+  }
+  deps.errorMessage.value = formatAppError(res.left);
+  return false;
+};
+
 export function useTodoStatusColumns(deps: StatusColumnsDeps) {
   const createColumn = async (name: string, color: string | null): Promise<boolean> => {
     const trimmed = name.trim();
@@ -60,72 +76,49 @@ export function useTodoStatusColumns(deps: StatusColumnsDeps) {
     return false;
   };
 
-  const renameColumn = async (
+  const renameColumn = (
     id: string,
-    payload: {
-      name: string;
-      color: string | null;
-      gitlabLabels?: string[];
-      jiraStatuses?: string[];
-    }
-  ): Promise<boolean> => {
-    const trimmed = payload.name.trim();
-    if (!trimmed) return false;
-    const res = await updateTodoStatus({
+    payload: { name: string; color: string | null; gitlabLabels?: string[]; jiraStatuses?: string[] }
+  ): Promise<boolean> =>
+    updateStatusAndReload(deps, {
       id,
-      name: trimmed,
+      name: payload.name,
       color: payload.color,
       gitlabLabels: payload.gitlabLabels ?? [],
       jiraStatuses: payload.jiraStatuses ?? [],
-    })();
-    if (E.isRight(res)) {
-      await deps.reloadTodos();
-      return true;
-    }
-    deps.errorMessage.value = formatAppError(res.left);
-    return false;
-  };
+    });
+
+  const updateColumnConfig = (payload: {
+    id: string;
+    name: string;
+    color: string | null;
+    gitlabLabelRules: StatusMappingRule[];
+    jiraStatusRules: StatusMappingRule[];
+  }): Promise<boolean> => updateStatusAndReload(deps, payload);
 
   const moveColumn = async (statusId: string, direction: 'left' | 'right') => {
     const ordered = deps.sortedStatuses.value.map((s) => s.id);
     const reordered = reorderColumnIds(ordered, statusId, direction);
     if (!reordered) return;
-
     const res = await reorderTodoStatuses(reordered)();
-    if (E.isRight(res)) {
-      deps.statuses.value = res.right;
-    } else {
-      deps.errorMessage.value = formatAppError(res.left);
-    }
+    if (E.isRight(res)) deps.statuses.value = res.right;
+    else deps.errorMessage.value = formatAppError(res.left);
   };
 
   const reorderColumns = async (sourceStatusId: string, targetStatusId: string) => {
     const ordered = deps.sortedStatuses.value.map((s) => s.id);
     const reordered = moveIdToTarget(ordered, sourceStatusId, targetStatusId);
     if (!reordered) return;
-
     const res = await reorderTodoStatuses(reordered)();
-    if (E.isRight(res)) {
-      deps.statuses.value = res.right;
-    } else {
-      deps.errorMessage.value = formatAppError(res.left);
-    }
+    if (E.isRight(res)) deps.statuses.value = res.right;
+    else deps.errorMessage.value = formatAppError(res.left);
   };
 
   const removeColumn = async (statusId: string) => {
     const res = await deleteTodoStatus(statusId)();
-    if (E.isRight(res)) {
-      await deps.reloadTodos();
-    } else {
-      deps.errorMessage.value = formatAppError(res.left);
-    }
+    if (E.isRight(res)) await deps.reloadTodos();
+    else deps.errorMessage.value = formatAppError(res.left);
   };
 
-  return {
-    createColumn,
-    renameColumn,
-    moveColumn,
-    reorderColumns,
-    removeColumn,
-  };
+  return { createColumn, renameColumn, updateColumnConfig, moveColumn, reorderColumns, removeColumn };
 }

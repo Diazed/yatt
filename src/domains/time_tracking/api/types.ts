@@ -70,3 +70,8 @@ export interface DayAdjustment {
   target_minutes: number
   note: string | null
 }
+
+export interface AdjacentTimeEntriesDto {
+  previous: TimelineEntryDto | null
+  next: TimelineEntryDto | null
+}

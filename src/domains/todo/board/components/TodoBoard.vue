@@ -30,9 +30,9 @@
       @complete-todo="$emit('complete-todo', $event)"
       @assign-to-me="$emit('assign-to-me', $event)"
       @delete-todo="confirmRemove"
-      @rename-column="(id, payload) => $emit('rename-column', id, payload)"
       @move-column="(id, dir) => $emit('move-column', id, dir)"
       @delete-column="$emit('delete-column', $event)"
+      @open-column-config="configStatus = $event"
       @card-pointer-down="cardDrag.startCardDrag"
       @column-pointer-down="columnDrag.startColumnDrag"
     />
@@ -92,6 +92,13 @@
     </Teleport>
 
     <ConfirmDialog ref="confirmRef" />
+    <StatusColumnConfigDialog
+      :open="Boolean(configStatus)"
+      :status="configStatus"
+      :mapping-options="mappingOptions"
+      @update:open="(v) => { if (!v) configStatus = null; }"
+      @save="handleConfigSave"
+    />
   </div>
 </template>
 
@@ -99,7 +106,7 @@
 import { computed, ref, toRef } from 'vue';
 import ConfirmDialog from '../../../../core/components/ConfirmDialog.vue';
 import TodoBoardColumn from './TodoBoardColumn.vue';
-import type { ColumnEditPayload } from './StatusColumnEditForm.vue';
+import StatusColumnConfigDialog, { type ColumnConfigSavePayload } from './StatusColumnConfigDialog.vue';
 import TodoCard from './TodoCard.vue';
 import AddStatusColumnBox from './AddStatusColumnBox.vue';
 import { useBoardCardDrag } from '../composables/useBoardCardDrag';
@@ -129,7 +136,7 @@ const emit = defineEmits<{
   (e: 'assign-to-me', todo: TodoDto): void;
   (e: 'delete-todo', todoId: string): void;
   (e: 'create-column', name: string, color: string | null): void;
-  (e: 'rename-column', statusId: string, payload: ColumnEditPayload): void;
+  (e: 'update-column-config', payload: ColumnConfigSavePayload): void;
   (e: 'move-column', statusId: string, direction: 'left' | 'right'): void;
   (e: 'reorder-column', sourceStatusId: string, targetStatusId: string): void;
   (e: 'delete-column', statusId: string): void;
@@ -137,6 +144,11 @@ const emit = defineEmits<{
 
 const boardEl = ref<HTMLElement | null>(null);
 const confirmRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
+const configStatus = ref<TodoStatus | null>(null);
+const handleConfigSave = (payload: ColumnConfigSavePayload) => {
+  emit('update-column-config', payload);
+  configStatus.value = null;
+};
 const columnEls = new Map<string, HTMLElement>();
 
 const confirmRemove = async (todo: TodoDto) => {
@@ -156,17 +168,9 @@ const registerScrollEl = (statusId: string, el: HTMLElement | null) => {
 };
 
 const groupedTodos = computed(() => {
-  const map = new Map<string, TodoDto[]>();
-  for (const st of props.statuses) {
-    map.set(st.id, []);
-  }
-  for (const todo of props.todos) {
-    const list = map.get(todo.status_id);
-    if (list) list.push(todo);
-  }
-  for (const list of map.values()) {
-    list.sort((a, b) => a.sort_order - b.sort_order);
-  }
+  const map = new Map<string, TodoDto[]>(props.statuses.map((st) => [st.id, []]));
+  for (const todo of props.todos) map.get(todo.status_id)?.push(todo);
+  for (const list of map.values()) list.sort((a, b) => a.sort_order - b.sort_order);
   return map;
 });
 

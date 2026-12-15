@@ -1,15 +1,26 @@
 <template>
-  <div
-    v-if="pauses.length > 0"
-    class="pt-4 border-t border-border/60 space-y-2.5"
-  >
-    <div class="flex items-center gap-1.5">
-      <span class="text-xs font-semibold text-text-muted">Pausen</span>
-      <AppInfoHint
-        text="Abgezogene Pausen reduzieren die Netto-Arbeitszeit. Mitgezählte Pausen, z. B. Pomodoro-Kurzpausen, bleiben Teil der Arbeitszeit."
-      />
+  <div class="pt-4 border-t border-border/60 space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <span class="text-xs font-semibold text-text-muted">Pausen</span>
+        <AppInfoHint
+          text="Abgezogene Pausen reduzieren die Netto-Arbeitszeit. Mitgezählte Pausen, z. B. Pomodoro-Kurzpausen, bleiben Teil der Arbeitszeit."
+        />
+      </div>
+      <button
+        type="button"
+        aria-label="Pause hinzufügen"
+        class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-primary hover:bg-primary/10 transition cursor-pointer"
+        @click="emit('add')"
+      >
+        <Plus class="w-3.5 h-3.5" />
+        <span>Pause</span>
+      </button>
     </div>
-    <div class="space-y-2">
+    <div
+      v-if="pauses.length > 0"
+      class="space-y-2"
+    >
       <div
         v-for="(p, i) in pauses"
         :key="p.id"
@@ -75,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { Coffee, Pause as PauseIcon, Trash2 } from 'lucide-vue-next';
+import { Coffee, Pause as PauseIcon, Plus, Trash2 } from 'lucide-vue-next';
 import YattTimeInput from '../../../../core/components/YattTimeInput.vue';
 import AppInfoHint from '../../../../shared/ui/AppInfoHint.vue';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
@@ -90,5 +101,6 @@ defineProps<{
 
 const emit = defineEmits<{
   remove: [index: number];
+  add: [];
 }>();
 </script>

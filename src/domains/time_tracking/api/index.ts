@@ -2,10 +2,10 @@ import { invokeTask, type AppError } from '../../../core/api'
 import * as TE from 'fp-ts/TaskEither'
 import type {
   TimeEntry,
-  Pause,
   TimelineEntryDto,
   GapAction,
   SplitSegment,
+  AdjacentTimeEntriesDto,
 } from './types'
 
 export type {
@@ -15,6 +15,7 @@ export type {
   GapAction,
   SplitSegment,
   DayAdjustment,
+  AdjacentTimeEntriesDto,
 } from './types'
 
 export const getActiveTimeEntry = (): TE.TaskEither<
@@ -64,6 +65,8 @@ export const updateTimeEntry = (payload: {
   endTime: string | null
   note: string | null
   todoId?: string | null
+  meetingId?: string | null
+  updateLinks?: boolean
 }): TE.TaskEither<AppError, TimeEntry> =>
   invokeTask<TimeEntry>('update_time_entry', {
     id: payload.id,
@@ -72,6 +75,8 @@ export const updateTimeEntry = (payload: {
     endTime: payload.endTime,
     note: payload.note,
     todoId: payload.todoId ?? null,
+    meetingId: payload.meetingId ?? null,
+    updateLinks: payload.updateLinks ?? false,
   })
 
 export const updateTimeEntryNote = (
@@ -90,6 +95,7 @@ export const createManualTimeEntry = (payload: {
   note?: string | null
   todoId?: string | null
   meetingId?: string | null
+  tagIds?: string[]
 }): TE.TaskEither<AppError, TimeEntry> =>
   invokeTask<TimeEntry>('create_manual_time_entry', {
     activityId: payload.activityId,
@@ -98,6 +104,7 @@ export const createManualTimeEntry = (payload: {
     note: payload.note ?? null,
     todoId: payload.todoId ?? null,
     meetingId: payload.meetingId ?? null,
+    tagIds: payload.tagIds ?? null,
   })
 
 export const addTimeEntryTag = (
@@ -112,25 +119,18 @@ export const removeTimeEntryTag = (
 ): TE.TaskEither<AppError, void> =>
   invokeTask<void>('remove_time_entry_tag', { timeEntryId, tagId })
 
-export const startPause = (
-  timeEntryId: string,
-  countsAsWork?: boolean
-): TE.TaskEither<AppError, Pause> =>
-  invokeTask<Pause>('start_pause', { timeEntryId, countsAsWork })
+export {
+  startPause,
+  stopPause,
+  createPause,
+  updatePause,
+  deletePause,
+} from './pauses'
 
-export const stopPause = (id: string): TE.TaskEither<AppError, Pause> =>
-  invokeTask<Pause>('stop_pause', { id })
-
-export const updatePause = (
-  id: string,
-  startTime: string,
-  endTime: string | null,
-  countsAsWork?: boolean
-): TE.TaskEither<AppError, Pause> =>
-  invokeTask<Pause>('update_pause', { id, startTime, endTime, countsAsWork })
-
-export const deletePause = (id: string): TE.TaskEither<AppError, void> =>
-  invokeTask<void>('delete_pause', { id })
+export const getAdjacentTimeEntries = (
+  entryId: string
+): TE.TaskEither<AppError, AdjacentTimeEntriesDto> =>
+  invokeTask<AdjacentTimeEntriesDto>('get_adjacent_time_entries', { entryId })
 
 export const processContiguousEntries = (
   entryIds: string[],

@@ -2,7 +2,7 @@ use diesel::prelude::*;
 use crate::db;
 use crate::domains::gitlab::client as gl_client;
 use crate::domains::jira::client as jira_client;
-use crate::domains::todo::models::{parse_json_string_vec, TodoDto};
+use crate::domains::todo::models::{parse_auto_apply_values, TodoDto};
 use crate::domains::todo::{repository as todo_repo, service as todo_service};
 use crate::error::AppError;
 use crate::schema::todos;
@@ -69,7 +69,7 @@ pub async fn complete_external_todo(
             .await?;
 
             let done_jira_statuses =
-                parse_json_string_vec(done_status.jira_statuses_json.as_deref());
+                parse_auto_apply_values(done_status.jira_statuses_json.as_deref());
             let done_tr = select_jira_transition(&transitions, &done_jira_statuses, true)
                 .ok_or_else(|| {
                     AppError::new(

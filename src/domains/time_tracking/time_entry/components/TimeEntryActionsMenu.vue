@@ -78,6 +78,7 @@ import {
   MoreVertical,
   Pencil,
   Play,
+  PlusCircle,
   Split,
   Square,
   Trash2,
@@ -88,7 +89,7 @@ const props = defineProps<{
   allEntries?: TimelineEntryDto[];
 }>();
 
-const emit = defineEmits(['edit', 'updated']);
+const emit = defineEmits(['edit', 'updated', 'insert-after']);
 
 const deleteDialog = ref(false);
 const restartConfirmRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
@@ -174,6 +175,9 @@ const menuItems = computed<ContextMenuEntry[]>(() => {
     items.push({ type: 'item', id: 'entry-stop', label: 'Timer stoppen', icon: Square, variant: 'danger', onSelect: () => void handleStop() });
   }
   items.push({ type: 'item', id: 'entry-edit', label: 'Bearbeiten', icon: Pencil, onSelect: () => emit('edit') });
+  if (props.entry.end_time) {
+    items.push({ type: 'item', id: 'entry-insert-after', label: 'Zeitblock danach einfügen', icon: PlusCircle, onSelect: () => emit('insert-after') });
+  }
   if (props.entry.todo_id) {
     items.push({ type: 'item', id: 'entry-open-todo', label: 'Todo öffnen', icon: CheckSquare, onSelect: openLinkedTodo });
   }

@@ -33,6 +33,7 @@ pub fn process_contiguous_entries_on_conn(
                     current_entry.end_time,
                     current_entry.note.as_deref(),
                     current_entry.todo_id.as_deref(),
+                    current_entry.meeting_id.as_deref(),
                 )?;
 
                 if action == "activity" || action == "task" {
@@ -62,6 +63,7 @@ pub fn process_contiguous_entries_on_conn(
             current_entry.end_time,
             current_entry.note.as_deref(),
             current_entry.todo_id.as_deref(),
+            current_entry.meeting_id.as_deref(),
         )?;
 
         Ok(())
@@ -98,6 +100,10 @@ fn merge_next_entry(
 
     if current_entry.todo_id.is_none() {
         current_entry.todo_id = next_entry.todo_id.clone();
+    }
+
+    if current_entry.meeting_id.is_none() {
+        current_entry.meeting_id = next_entry.meeting_id.clone();
     }
 
     if insert_gap_pause {

@@ -38,6 +38,7 @@ interface SaveFormParams {
   checklistTitles: string[];
   onSaved: () => void;
   onUpdated?: (todo: TodoDto) => void;
+  onCreated?: (todo: TodoDto) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -67,7 +68,7 @@ export const applyTodoFormValues = (params: {
 };
 
 export const saveTodoForm = async (params: SaveFormParams) => {
-  const { form, todo, statuses, checklistTitles, onSaved, onUpdated, onClose } = params;
+  const { form, todo, statuses, checklistTitles, onSaved, onUpdated, onCreated, onClose } = params;
   const trimmedTitle = form.title.value.trim();
   if (!trimmedTitle) {
     form.errorMessage.value = 'Bitte einen Titel eingeben.';
@@ -124,5 +125,6 @@ export const saveTodoForm = async (params: SaveFormParams) => {
     onUpdated?.(res.right);
     return;
   }
+  await onCreated?.(res.right);
   onClose();
 };

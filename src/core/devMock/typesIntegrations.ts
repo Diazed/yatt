@@ -58,6 +58,7 @@ export interface MockTodo {
   gitlab_state: string | null
   gitlab_labels: string[]
   gitlab_item_type: 'issue' | 'merge_request' | null
+  gitlab_confidential: boolean
   jira_project_id: string | null
   jira_project_key: string | null
   jira_issue_id: string | null
@@ -69,6 +70,10 @@ export interface MockTodo {
   external_assigned_to_me: boolean
   external_assignee_name: string | null
   local_completed_while_gitlab_open: boolean
+  external_updated_at?: string | null
+  external_comment_count?: number
+  has_unread_updates?: boolean
+  unread_reason?: string | null
   checklist_items: MockChecklistItem[]
   tags: MockTag[]
   tracked_seconds: number
@@ -86,6 +91,7 @@ export interface MockGitLabConnection {
   username: string | null
   gitlab_user_id: number | null
   has_token: boolean
+  allow_insecure: boolean
   created_at: string
 }
 
@@ -117,6 +123,7 @@ export interface MockJiraConnection {
   account_id: string | null
   display_name: string | null
   has_token: boolean
+  allow_insecure: boolean
   created_at: string
 }
 
@@ -133,4 +140,13 @@ export interface MockJiraProject {
   sync_scope: string
   jql_filter: string | null
   last_synced_at: string | null
+}
+
+export interface MockExternalComment {
+  id: string
+  author_name: string
+  body: string
+  created_at: string
+  updated_at: string | null
+  internal: boolean
 }

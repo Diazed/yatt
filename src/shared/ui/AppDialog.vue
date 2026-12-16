@@ -5,11 +5,13 @@
   >
     <DialogPortal>
       <DialogOverlay
-        class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity"
+        class="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        :class="layerZClass"
       />
       <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 w-[94vw] max-h-[86vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden flex flex-col focus:outline-none"
-        :class="maxWidthClass"
+        :data-dialog-priority="effectivePriority"
+        class="fixed left-1/2 top-1/2 w-[94vw] max-h-[86vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden flex flex-col focus:outline-none"
+        :class="[layerZClass, maxWidthClass]"
         @pointer-down-outside="handleOutsideInteract"
         @escape-key-down="handleOutsideInteract"
       >
@@ -56,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed, inject, provide, watch } from 'vue';
 import {
   DialogRoot,
   DialogPortal,
@@ -68,6 +70,7 @@ import {
 } from 'reka-ui';
 import { X } from 'lucide-vue-next';
 import { isTauriRuntime, showFromTray } from '../../core/api';
+import { DIALOG_LAYER_KEY, type DialogPriority } from './dialogLayerContext';
 
 type MaxWidth = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
@@ -78,11 +81,13 @@ const props = withDefaults(
     description?: string;
     maxWidth?: MaxWidth;
     persistent?: boolean;
+    priority?: DialogPriority;
   }>(),
   {
     description: '',
     maxWidth: 'md',
     persistent: false,
+    priority: 'normal',
   }
 );
 
@@ -99,6 +104,15 @@ const maxWidthClasses: Record<MaxWidth, string> = {
 };
 
 const maxWidthClass = computed(() => maxWidthClasses[props.maxWidth]);
+
+const parentLayer = inject(DIALOG_LAYER_KEY, null);
+const effectivePriority = computed<DialogPriority>(() =>
+  props.priority === 'urgent' || parentLayer?.value === 'urgent' ? 'urgent' : 'normal'
+);
+provide(DIALOG_LAYER_KEY, effectivePriority);
+const layerZClass = computed(() =>
+  effectivePriority.value === 'urgent' ? 'z-[90]' : 'z-50'
+);
 
 const handleOutsideInteract = (event: Event) => {
   if (props.persistent) {

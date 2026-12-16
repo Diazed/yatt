@@ -52,8 +52,8 @@
 
   <!-- Tags, External Labels & Assignee Wait State -->
   <div
-    v-if="todo.tags.length > 0 || externalLabels.length > 0 || waitingBadgeText"
-    class="flex flex-wrap gap-1"
+    v-if="!readonly || todo.tags.length > 0 || externalLabels.length > 0 || waitingBadgeText"
+    class="flex flex-wrap items-center gap-1"
   >
     <AppTooltip
       v-if="waitingBadgeText"
@@ -86,6 +86,11 @@
     >
       {{ label }}
     </span>
+    <TodoLabelsPopover
+      v-if="!readonly"
+      :todo="todo"
+      compact
+    />
   </div>
 </template>
 
@@ -93,6 +98,7 @@
 import { computed } from 'vue';
 import { Calendar, CheckSquare, Clock, UserCheck, UserX } from 'lucide-vue-next';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
+import TodoLabelsPopover from '../../components/TodoLabelsPopover.vue';
 import type { TodoDto } from '../../api';
 import {
   formatTrackedDuration,
@@ -109,6 +115,7 @@ import {
 const props = defineProps<{
   todo: TodoDto;
   isDone: boolean;
+  readonly?: boolean;
 }>();
 
 const formattedTime = computed(() => formatTrackedDuration(props.todo.tracked_seconds));

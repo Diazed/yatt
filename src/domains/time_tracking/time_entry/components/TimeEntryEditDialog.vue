@@ -95,7 +95,7 @@
       </div>
 
       <!-- Verknüpfungen -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/60">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <TodoSelect
           v-model="editedEntry.todo_id"
           label="Verknüpftes To-Do"
@@ -117,7 +117,7 @@
       />
 
       <!-- Note & Tags -->
-      <div class="pt-4 border-t border-border/60 space-y-4">
+      <div class="space-y-4">
         <div class="flex flex-col gap-1.5">
           <label class="text-xs font-medium text-text-muted select-none">Notiz</label>
           <textarea

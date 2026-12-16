@@ -127,6 +127,11 @@ pub fn create_todo_on_conn(
             external_assignee_name: None,
             estimated_seconds,
             external_logged_seconds: 0,
+            external_updated_at: None,
+            external_comment_count: 0,
+            has_unread_updates: false,
+            unread_reason: None,
+            gitlab_confidential: false,
         };
         repository::create_todo(conn, new_todo)?;
 
@@ -255,4 +260,37 @@ pub fn delete_todo_on_conn(conn: &mut SqliteConnection, id: String) -> Result<()
 pub fn delete_todo(id: String) -> Result<(), AppError> {
     let mut conn = db::establish_connection();
     delete_todo_on_conn(&mut conn, id)
+}
+
+pub fn mark_todo_read_on_conn(
+    conn: &mut SqliteConnection,
+    id: &str,
+) -> Result<TodoDto, AppError> {
+    let _existing = repository::get_todo_by_id(conn, id)?;
+    repository::clear_todo_unread_updates(conn, id)?;
+    repository::get_todo_dto(conn, id)
+}
+
+pub fn mark_todo_read(id: String) -> Result<TodoDto, AppError> {
+    let mut conn = db::establish_connection();
+    mark_todo_read_on_conn(&mut conn, &id)
+}
+
+pub fn update_todo_tags_on_conn(
+    conn: &mut SqliteConnection,
+    id: &str,
+    tag_ids: Vec<String>,
+) -> Result<TodoDto, AppError> {
+    conn.transaction::<(), AppError, _>(|conn| {
+        let _existing = repository::get_todo_by_id(conn, id)?;
+        repository::replace_todo_tags(conn, id, &tag_ids)?;
+        repository::touch_todo_updated_at(conn, id, current_time())?;
+        Ok(())
+    })?;
+    repository::get_todo_dto(conn, id)
+}
+
+pub fn update_todo_tags(id: String, tag_ids: Vec<String>) -> Result<TodoDto, AppError> {
+    let mut conn = db::establish_connection();
+    update_todo_tags_on_conn(&mut conn, &id, tag_ids)
 }

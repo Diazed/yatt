@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { ref } from 'vue'
 import * as E from 'fp-ts/Either'
 import {
   createGitLabConnection,
@@ -11,37 +11,24 @@ import {
   type GitLabUserTestDto,
   type SyncResultDto,
 } from '../../api'
-import { setSetting } from '../../../setting/api'
-import { useSettings } from '../../../setting/composables/useSettings'
 
-const EVENT_SETTINGS_UPDATED = 'gitlab-settings-updated'
 const EVENT_REPOS_UPDATED = 'gitlab-repos-updated'
 const EVENT_TODOS_UPDATED = 'todos-updated'
 
-interface SaveConnectionPayload {
+export interface SaveGitLabConnectionPayload {
   id?: string
   name: string
   baseUrl: string
   token: string | null
-}
-
-async function persistSettingValue(
-  settings: Ref<Record<string, string>>,
-  key: string,
-  value: string
-) {
-  settings.value[key] = value
-  const res = await setSetting(key, value)()
-  if (E.isRight(res)) {
-    window.dispatchEvent(new Event(EVENT_SETTINGS_UPDATED))
-  }
+  allowInsecure: boolean
 }
 
 async function testConnectionRequest(
   baseUrl: string,
-  token: string
+  token: string,
+  allowInsecure = false
 ): Promise<{ ok: true; data: GitLabUserTestDto } | { ok: false; error: string }> {
-  const res = await testGitLabConnection(baseUrl, token)()
+  const res = await testGitLabConnection(baseUrl, token, allowInsecure)()
   if (E.isRight(res)) {
     return { ok: true, data: res.right }
   }
@@ -49,7 +36,7 @@ async function testConnectionRequest(
 }
 
 async function saveConnectionRequest(
-  payload: SaveConnectionPayload,
+  payload: SaveGitLabConnectionPayload,
   reloadConnections: () => Promise<void>
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const res = payload.id
@@ -57,12 +44,14 @@ async function saveConnectionRequest(
         payload.id,
         payload.name,
         payload.baseUrl,
-        payload.token
+        payload.token,
+        payload.allowInsecure
       )()
     : await createGitLabConnection(
         payload.name,
         payload.baseUrl,
-        payload.token ?? ''
+        payload.token ?? '',
+        payload.allowInsecure
       )()
 
   if (E.isRight(res)) {
@@ -86,32 +75,12 @@ async function removeConnectionRequest(
 }
 
 export function useGitLabSettings() {
-  const { settings } = useSettings()
-
   const connections = ref<GitLabConnectionDto[]>([])
   const loadingConnections = ref(false)
   const connectionsError = ref<string | null>(null)
   const syncingAll = ref(false)
   const syncResult = ref<SyncResultDto | null>(null)
   const syncError = ref<string | null>(null)
-
-  const syncIntervalMinutes = computed({
-    get: () => settings.value.gitlab_sync_interval_minutes ?? '15',
-    set: (val: string) => {
-      void persistSettingValue(settings, 'gitlab_sync_interval_minutes', val)
-    },
-  })
-
-  const syncOnStartup = computed({
-    get: () => settings.value.gitlab_sync_on_startup !== 'false',
-    set: (val: boolean) => {
-      void persistSettingValue(
-        settings,
-        'gitlab_sync_on_startup',
-        val ? 'true' : 'false'
-      )
-    },
-  })
 
   const loadConnections = async () => {
     loadingConnections.value = true
@@ -148,11 +117,9 @@ export function useGitLabSettings() {
     syncingAll,
     syncResult,
     syncError,
-    syncIntervalMinutes,
-    syncOnStartup,
     loadConnections,
     testConnection: testConnectionRequest,
-    saveConnection: (payload: SaveConnectionPayload) =>
+    saveConnection: (payload: SaveGitLabConnectionPayload) =>
       saveConnectionRequest(payload, loadConnections),
     removeConnection: (id: string) =>
       removeConnectionRequest(id, loadConnections),

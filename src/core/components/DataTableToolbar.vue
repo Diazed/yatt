@@ -26,8 +26,8 @@
     <div class="flex items-center gap-2 flex-wrap">
       <slot name="toolbar-actions" />
 
-      <DropdownMenuRoot v-if="columns.length > 1">
-        <DropdownMenuTrigger as-child>
+      <PopoverRoot v-if="columns.length > 1">
+        <PopoverTrigger as-child>
           <button
             type="button"
             class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-border bg-surface text-xs text-text-muted hover:text-text-main hover:bg-surface-hover transition cursor-pointer"
@@ -35,31 +35,77 @@
             <SlidersHorizontal class="w-3.5 h-3.5" />
             <span>Spalten</span>
           </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuPortal>
-          <DropdownMenuContent
+        </PopoverTrigger>
+        <PopoverPortal>
+          <PopoverContent
             align="end"
             :side-offset="4"
-            class="z-50 min-w-40 rounded-xl border border-border bg-surface p-1 shadow-xl outline-none"
+            class="z-50 w-64 rounded-xl border border-border bg-surface p-1.5 shadow-xl outline-none"
           >
-            <DropdownMenuCheckboxItem
-              v-for="col in columns"
-              :key="col.id"
-              :model-value="col.visible"
-              class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-main cursor-pointer select-none outline-none data-[highlighted]:bg-surface-hover"
-              @update:model-value="$emit('toggle-column', col.id, Boolean($event))"
-            >
-              <span class="w-3.5 h-3.5 inline-flex items-center justify-center text-primary">
-                <Check
-                  v-if="col.visible"
-                  class="w-3.5 h-3.5"
-                />
-              </span>
-              <span>{{ col.label }}</span>
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuContent>
-        </DropdownMenuPortal>
-      </DropdownMenuRoot>
+            <div class="flex items-center justify-between px-2 py-1.5 border-b border-border/60 mb-1">
+              <span class="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Spalten</span>
+              <button
+                v-if="isColumnCustomized"
+                type="button"
+                class="text-[11px] text-primary hover:underline cursor-pointer"
+                @click="$emit('reset-columns')"
+              >
+                Zurücksetzen
+              </button>
+            </div>
+            <div class="max-h-72 overflow-y-auto space-y-0.5">
+              <div
+                v-for="(col, idx) in columns"
+                :key="col.id"
+                class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-text-main hover:bg-surface-hover transition"
+              >
+                <button
+                  type="button"
+                  role="checkbox"
+                  :aria-checked="col.visible"
+                  class="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer select-none"
+                  @click="$emit('toggle-column', col.id, !col.visible)"
+                >
+                  <span
+                    :class="[
+                      'w-3.5 h-3.5 rounded border inline-flex items-center justify-center shrink-0 transition',
+                      col.visible
+                        ? 'bg-primary border-primary text-white'
+                        : 'border-border bg-surface',
+                    ]"
+                  >
+                    <Check
+                      v-if="col.visible"
+                      class="w-2.5 h-2.5"
+                    />
+                  </span>
+                  <span class="truncate">{{ col.label }}</span>
+                </button>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Nach oben"
+                    :disabled="idx === 0"
+                    class="p-0.5 rounded text-text-muted hover:text-text-main hover:bg-surface-variant disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                    @click="$emit('move-column', col.id, -1)"
+                  >
+                    <ArrowUp class="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Nach unten"
+                    :disabled="idx === columns.length - 1"
+                    class="p-0.5 rounded text-text-muted hover:text-text-main hover:bg-surface-variant disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                    @click="$emit('move-column', col.id, 1)"
+                  >
+                    <ArrowDown class="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </PopoverContent>
+        </PopoverPortal>
+      </PopoverRoot>
 
       <AppTooltip
         v-if="!hideCreate"
@@ -81,15 +127,14 @@
 
 <script setup lang="ts">
 import {
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuPortal,
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
+  PopoverContent,
+  PopoverPortal,
+  PopoverRoot,
+  PopoverTrigger,
 } from 'reka-ui';
 import AppButton from '../../shared/ui/AppButton.vue';
 import AppTooltip from '../../shared/ui/AppTooltip.vue';
-import { Check, Plus, Search, SlidersHorizontal, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowUp, Check, Plus, Search, SlidersHorizontal, X } from 'lucide-vue-next';
 
 export interface ColumnToggleItem {
   id: string;
@@ -104,11 +149,14 @@ defineProps<{
   hideCreate?: boolean;
   createLabel?: string;
   columns: ColumnToggleItem[];
+  isColumnCustomized?: boolean;
 }>();
 
 defineEmits<{
   (e: 'update:search', value: string): void;
   (e: 'toggle-column', id: string, visible: boolean): void;
+  (e: 'move-column', id: string, direction: -1 | 1): void;
+  (e: 'reset-columns'): void;
   (e: 'create'): void;
 }>();
 </script>

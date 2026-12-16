@@ -2,7 +2,7 @@ use chrono::NaiveDateTime;
 use diesel::prelude::*;
 use crate::domains::gitlab::repository;
 use crate::domains::gitlab::sync_service::reconcile_repo_issues;
-use crate::schema::{gitlab_repos, time_entries, todo_checklist_items, todos};
+use crate::schema::{gitlab_repos, time_entries, todo_checklist_items, todo_statuses, todos};
 use super::super::reconcile_db::current_utc_timestamp;
 use super::{sample_issue, setup_test_db};
 
@@ -211,4 +211,106 @@ fn backfills_default_activity_only_when_todo_activity_is_none_and_handles_local_
         .expect("close locally pre-completed todo");
     assert_eq!(res3.closed_todos, 0);
     assert_eq!(res3.updated_todos, 1);
+}
+
+#[test]
+fn reconciles_gitlab_confidential_flag_on_create_and_update() {
+    let (mut conn, repo) = setup_test_db();
+
+    let mut conf_issue = sample_issue(8001, 88, "Security Fix", None, "opened");
+    conf_issue.confidential = true;
+
+    let res1 = reconcile_repo_issues(&mut conn, &repo, std::slice::from_ref(&conf_issue), &[])
+        .expect("initial sync confidential issue");
+    assert_eq!(res1.created_todos, 1);
+
+    let (todo_id, is_conf): (String, bool) = todos::table
+        .filter(todos::gitlab_issue_id.eq(8001))
+        .select((todos::id, todos::gitlab_confidential))
+        .first(&mut conn)
+        .expect("load confidential todo");
+    assert!(is_conf);
+
+    let mut non_conf_issue = conf_issue.clone();
+    non_conf_issue.confidential = false;
+    let res2 = reconcile_repo_issues(&mut conn, &repo, std::slice::from_ref(&non_conf_issue), &[])
+        .expect("sync un-confidential issue");
+    assert_eq!(res2.updated_todos, 1);
+
+    let is_conf_after: bool = todos::table
+        .filter(todos::id.eq(&todo_id))
+        .select(todos::gitlab_confidential)
+        .first(&mut conn)
+        .unwrap();
+    assert!(!is_conf_after);
+}
+
+#[test]
+fn reconcile_does_not_mark_unread_after_own_label_change_with_synced_updated_at() {
+    let (mut conn, repo) = setup_test_db();
+
+    diesel::update(todo_statuses::table.filter(todo_statuses::id.eq("status-in-progress")))
+        .set(todo_statuses::gitlab_labels_json.eq(Some(r#"[{"value":"in-progress","auto_apply":true}]"#)))
+        .execute(&mut conn)
+        .unwrap();
+
+    let mut issue = sample_issue(9001, 91, "Eigenes Label-Update", None, "opened");
+    issue.updated_at = Some("2026-12-16T10:00:00Z".to_string());
+
+    let res1 = reconcile_repo_issues(&mut conn, &repo, std::slice::from_ref(&issue), &[])
+        .expect("initial sync");
+    assert_eq!(res1.created_todos, 1);
+
+    let todo_id: String = todos::table
+        .filter(todos::gitlab_issue_id.eq(9001))
+        .select(todos::id)
+        .first(&mut conn)
+        .unwrap();
+
+    // Simulate local persistence after outbound label update (reordered labels + synced timestamp)
+    diesel::update(todos::table.filter(todos::id.eq(&todo_id)))
+        .set((
+            todos::gitlab_labels_json.eq(Some(r#"["prio:high","in-progress","backend"]"#)),
+            todos::status_id.eq("status-in-progress"),
+            todos::external_updated_at.eq(Some("2026-12-16T10:05:00Z")),
+            todos::has_unread_updates.eq(false),
+            todos::unread_reason.eq(None::<String>),
+        ))
+        .execute(&mut conn)
+        .unwrap();
+
+    let mut synced_back = issue.clone();
+    synced_back.labels = vec![
+        "backend".to_string(),
+        "in-progress".to_string(),
+        "prio:high".to_string(),
+    ];
+    synced_back.updated_at = Some("2026-12-16T10:05:02Z".to_string());
+
+    let res2 = reconcile_repo_issues(&mut conn, &repo, std::slice::from_ref(&synced_back), &[])
+        .expect("reconcile after own label change");
+    assert_eq!(res2.updated_todos, 0);
+
+    let (has_unread, unread_reason): (bool, Option<String>) = todos::table
+        .filter(todos::id.eq(&todo_id))
+        .select((todos::has_unread_updates, todos::unread_reason))
+        .first(&mut conn)
+        .unwrap();
+    assert!(!has_unread);
+    assert_eq!(unread_reason, None);
+
+    // A genuine later external update (>5s) still marks unread
+    let mut remote_update = synced_back.clone();
+    remote_update.updated_at = Some("2026-12-16T10:05:15Z".to_string());
+    let res3 = reconcile_repo_issues(&mut conn, &repo, std::slice::from_ref(&remote_update), &[])
+        .expect("reconcile genuine external update");
+    assert_eq!(res3.updated_todos, 1);
+
+    let (has_unread_after, unread_reason_after): (bool, Option<String>) = todos::table
+        .filter(todos::id.eq(&todo_id))
+        .select((todos::has_unread_updates, todos::unread_reason))
+        .first(&mut conn)
+        .unwrap();
+    assert!(has_unread_after);
+    assert_eq!(unread_reason_after.as_deref(), Some("Ticket aktualisiert"));
 }

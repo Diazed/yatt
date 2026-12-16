@@ -71,7 +71,7 @@ test.describe('Reporting, Graphing & Settings Views', () => {
 
     // 4. Reporting
     await settingsNav.getByRole('button', { name: 'Reporting' }).click()
-    await expect(page.getByText(/Spalten/i).first()).toBeVisible()
+    await expect(page.getByText('Standardwerte & Formate')).toBeVisible()
 
     // 5. GitLab -> open connection dialog, test & create connection
     await settingsNav.getByRole('button', { name: 'GitLab' }).click()
@@ -132,39 +132,49 @@ test.describe('Reporting, Graphing & Settings Views', () => {
     assertNoErrors()
   })
 
-  test('Settings -> Reporting column visibility toggles hide standard columns and show custom fields in Reporting table', async ({
+  test('Reporting DataTable column visibility and reordering persist across reloads', async ({
     page,
   }) => {
     const assertNoErrors = attachErrorGuard(page)
     await gotoApp(page)
-
-    // Disable break reminders first so save button is unobstructed
-    await navigateTo(page, 'Einstellungen')
-    const settingsNav = page.getByRole('navigation', { name: 'Einstellungsbereiche' })
-    await settingsNav.getByRole('button', { name: 'Arbeitszeiten' }).click()
-    await page.getByRole('switch', { name: 'Erinnerung gegen Durcharbeiten' }).click()
-    await page.getByRole('switch', { name: 'Hinweis bei zu wenig Pausen anzeigen' }).click()
-
-    // Go to Reporting settings tab: hide "Notiz", show custom field "Kostenstelle"
-    await settingsNav.getByRole('button', { name: 'Reporting' }).click()
-    const notizToggle = page.getByRole('button', { name: 'Notiz', exact: true })
-    await expect(notizToggle).toHaveAttribute('aria-pressed', 'true')
-    await notizToggle.click()
-    await expect(notizToggle).toHaveAttribute('aria-pressed', 'false')
-
-    const customFieldToggle = page.getByRole('button', { name: 'Kostenstelle', exact: true })
-    await expect(customFieldToggle).toHaveAttribute('aria-pressed', 'false')
-    await customFieldToggle.click()
-    await expect(customFieldToggle).toHaveAttribute('aria-pressed', 'true')
-
-    await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
-    await expect(page.getByText(/Einstellungen.*gespeichert/i)).toBeVisible()
-
-    // Navigate to Reporting and verify table columns reflect the settings!
     await navigateTo(page, 'Reporting')
+
+    // By default, "Notiz" is visible and custom field "Kostenstelle" is hidden
+    await expect(page.getByRole('columnheader', { name: 'Notiz' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Kostenstelle' })).toBeHidden()
+
+    // Open DataTable "Spalten" popover
+    await page.getByRole('button', { name: 'Spalten', exact: true }).click()
+
+    const notizCheckbox = page.getByRole('checkbox', { name: 'Notiz', exact: true })
+    await expect(notizCheckbox).toHaveAttribute('aria-checked', 'true')
+    await notizCheckbox.click()
+    await expect(notizCheckbox).toHaveAttribute('aria-checked', 'false')
+
+    const customFieldCheckbox = page.getByRole('checkbox', { name: 'Kostenstelle', exact: true })
+    await expect(customFieldCheckbox).toHaveAttribute('aria-checked', 'false')
+    await customFieldCheckbox.click()
+    await expect(customFieldCheckbox).toHaveAttribute('aria-checked', 'true')
+
+    // Verify table updates immediately
     await expect(page.getByRole('columnheader', { name: 'Kostenstelle' })).toBeVisible()
     await expect(page.getByRole('cell', { name: 'DEV-100' }).first()).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Notiz' })).toBeHidden()
+
+    // Close popover and reload to verify persistence
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await navigateTo(page, 'Reporting')
+    await expect(page.getByRole('columnheader', { name: 'Kostenstelle' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Notiz' })).toBeHidden()
+
+    // Multi-sort: clicking two column headers sorts by both and shows priority badges 1 & 2
+    const projectHeaderBtn = page.getByRole('columnheader', { name: 'Projekt' }).getByRole('button')
+    const durationHeaderBtn = page.getByRole('columnheader', { name: 'Dauer' }).getByRole('button')
+    await projectHeaderBtn.click()
+    await durationHeaderBtn.click()
+    await expect(projectHeaderBtn).toContainText('1')
+    await expect(durationHeaderBtn).toContainText('2')
     assertNoErrors()
   })
 })

@@ -37,10 +37,12 @@ fn gitlab_connection_and_repo_crud_duplicate_detection_dto_enrichment_and_cascad
         username: Some("alice".to_string()),
         gitlab_user_id: Some(42),
         created_at: now,
+        allow_insecure: false,
     };
     let inserted = insert_connection(&mut conn, &connection).expect("insert connection");
     assert_eq!(inserted.id, "gl-conn-1");
     assert_eq!(inserted.name, "Work GitLab");
+    assert!(!inserted.allow_insecure);
 
     let updated = update_connection(
         &mut conn,
@@ -49,15 +51,18 @@ fn gitlab_connection_and_repo_crud_duplicate_detection_dto_enrichment_and_cascad
         "https://gitlab.corp.example.com",
         Some("alice.updated"),
         Some(99),
+        true,
     )
     .expect("update connection");
     assert_eq!(updated.name, "Work GitLab Updated");
     assert_eq!(updated.base_url, "https://gitlab.corp.example.com");
     assert_eq!(updated.username.as_deref(), Some("alice.updated"));
     assert_eq!(updated.gitlab_user_id, Some(99));
+    assert!(updated.allow_insecure);
 
     let fetched = get_connection_by_id(&mut conn, "gl-conn-1").expect("fetch connection");
     assert_eq!(fetched.name, "Work GitLab Updated");
+    assert!(fetched.allow_insecure);
     assert_eq!(get_connections(&mut conn).expect("list connections").len(), 1);
 
     let missing_err =
@@ -160,6 +165,11 @@ fn gitlab_connection_and_repo_crud_duplicate_detection_dto_enrichment_and_cascad
         external_assignee_name: None,
         estimated_seconds: None,
         external_logged_seconds: 0,
+        external_updated_at: None,
+        external_comment_count: 0,
+        has_unread_updates: false,
+        unread_reason: None,
+        gitlab_confidential: false,
     };
     diesel::insert_into(todos::table)
         .values(&todo)

@@ -41,6 +41,7 @@ fn setup_jira_test_db() -> (SqliteConnection, JiraProject) {
         account_id: Some("acc-maik".to_string()),
         display_name: Some("Maik".to_string()),
         created_at: now,
+        allow_insecure: false,
     };
     diesel::insert_into(jira_connections::table)
         .values(&jc)
@@ -98,6 +99,8 @@ fn reconciles_jira_import_status_mapping_reassignment_close_and_reopen() {
         web_url: "https://acme.atlassian.net/browse/YATT-42".to_string(),
         estimated_seconds: None,
         logged_seconds: 0,
+        updated_at: None,
+        comment_count: 0,
     };
 
     let res1 = reconcile_jira_issues(&mut conn, &jp, std::slice::from_ref(&issue), &[])

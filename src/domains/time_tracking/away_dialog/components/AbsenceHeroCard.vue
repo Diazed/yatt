@@ -35,7 +35,13 @@
         <span class="font-medium text-text-main truncate block">{{ activityName }}</span>
       </div>
       <div class="min-w-0">
-        <span class="block text-[11px] text-text-muted">Zeitraum</span>
+        <span class="inline-flex items-center gap-1.5 text-[11px] text-text-muted">
+          Zeitraum
+          <span
+            class="w-1.5 h-1.5 rounded-full animate-pulse"
+            :class="liveDotClass"
+          />
+        </span>
         <span class="font-mono tabular-nums font-medium text-text-main truncate block">
           {{ timeRangeLabel }}
         </span>
@@ -74,6 +80,12 @@ const badgeClass = computed(() => {
   if (tone.value === 'primary') return 'bg-primary/10 text-primary border-primary/20';
   if (tone.value === 'success') return 'bg-success/10 text-success border-success/20';
   return 'bg-warning/10 text-warning border-warning/20';
+});
+
+const liveDotClass = computed(() => {
+  if (tone.value === 'primary') return 'bg-primary';
+  if (tone.value === 'success') return 'bg-success';
+  return 'bg-warning';
 });
 
 const heroIcon = computed(() => {

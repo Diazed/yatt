@@ -21,15 +21,23 @@
     </AppButton>
 
     <AppButton
-      v-if="plan.canBookCoffeeBreak"
+      v-if="plan.canBookPaidBreak"
       variant="secondary"
       size="sm"
+      title="Zählt als Arbeitszeit"
       :loading="loading && activeAction === 'resume-coffee'"
       :disabled="loading && activeAction !== 'resume-coffee'"
       @click="emit('resume-coffee')"
     >
-      <Coffee class="w-3.5 h-3.5 mr-1.5" />
-      Als Kaffeepause beenden
+      <Coffee
+        v-if="plan.isCoffeeBreakRecommended"
+        class="w-3.5 h-3.5 mr-1.5"
+      />
+      <Briefcase
+        v-else
+        class="w-3.5 h-3.5 mr-1.5"
+      />
+      {{ plan.isCoffeeBreakRecommended ? 'Als Kaffeepause beenden' : 'Als Arbeitspause beenden' }}
     </AppButton>
 
     <AppButton
@@ -56,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { Coffee } from 'lucide-vue-next';
+import { Briefcase, Coffee } from 'lucide-vue-next';
 import AppButton from '../../../../shared/ui/AppButton.vue';
 import type { AbsenceOptionPlan } from '../composables/awayPausePolicy';
 

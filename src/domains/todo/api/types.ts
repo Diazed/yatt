@@ -61,6 +61,7 @@ export interface TodoDto {
   gitlab_state: string | null
   gitlab_labels: string[]
   gitlab_item_type: 'issue' | 'merge_request' | null
+  gitlab_confidential?: boolean
   jira_project_id: string | null
   jira_project_key: string | null
   jira_issue_id: string | null
@@ -72,6 +73,10 @@ export interface TodoDto {
   external_assigned_to_me: boolean
   external_assignee_name: string | null
   local_completed_while_gitlab_open: boolean
+  external_updated_at?: string | null
+  external_comment_count?: number
+  has_unread_updates?: boolean
+  unread_reason?: string | null
   checklist_items: TodoChecklistItem[]
   tags: Tag[]
   tracked_seconds: number
@@ -117,6 +122,16 @@ export interface ExternalCommentDto {
   internal: boolean
 }
 
+export interface ExternalCommitDto {
+  id: string
+  short_id: string
+  title: string
+  author_name: string
+  committed_date: string
+  web_url: string | null
+  mr_iid: number | null
+}
+
 export interface ExternalMappingOptionsDto {
   gitlab_labels: string[]
   jira_statuses: string[]
@@ -130,4 +145,11 @@ export interface UpdateTodoStatusPayload {
   gitlabLabelRules?: StatusMappingRule[] | null
   jiraStatuses?: string[] | null
   jiraStatusRules?: StatusMappingRule[] | null
+}
+
+export interface JiraTransitionOptionDto {
+  id: string
+  name: string
+  target_status_name: string
+  target_status_category: string | null
 }

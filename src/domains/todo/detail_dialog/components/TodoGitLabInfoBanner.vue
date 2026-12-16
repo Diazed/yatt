@@ -1,17 +1,24 @@
 <template>
-  <div class="px-3 py-2 rounded-lg bg-surface-variant/40 border border-border flex flex-wrap items-center justify-between gap-2">
+  <div
+    :class="[
+      'px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-2',
+      todo.gitlab_confidential
+        ? 'bg-amber-500/10 border-amber-500/40'
+        : 'bg-surface-variant/40 border-border',
+    ]"
+  >
     <div class="flex flex-wrap items-center gap-2 text-xs">
+      <ExternalKeyCopyBadge
+        :todo="todo"
+        show-full-key
+      />
       <span
-        :class="[
-          'inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold font-mono',
-          keyBadgeClass,
-        ]"
+        v-if="todo.gitlab_confidential"
+        data-testid="gitlab-confidential-badge"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 border border-amber-500/35 text-amber-600 dark:text-amber-400"
       >
-        <GitMerge
-          v-if="isMr"
-          class="w-3 h-3"
-        />
-        {{ externalKey }}
+        <Lock class="w-3 h-3" />
+        Vertraulich
       </span>
       <span
         v-if="scopeLabel"
@@ -19,8 +26,14 @@
       >
         {{ scopeLabel }}
       </span>
+      <TodoJiraStatusPopover
+        v-if="isJira && externalState"
+        :todo-id="todo.id"
+        :state="externalState"
+        @updated="emit('todo-updated', $event)"
+      />
       <span
-        v-if="externalState"
+        v-else-if="externalState"
         class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface border border-border text-text-main"
       >
         {{ externalState }}
@@ -54,6 +67,11 @@
       >
         {{ label }}
       </span>
+      <TodoLabelsPopover
+        :todo="todo"
+        compact
+        @updated="emit('todo-updated', $event)"
+      />
       <span
         v-if="assignError"
         class="text-[11px] text-danger"
@@ -68,7 +86,7 @@
       @click="openExternalUrl(externalUrl)"
     >
       <ExternalLink class="w-3.5 h-3.5 mr-1.5" />
-      In {{ isJiraTodo(todo) ? 'Jira' : 'GitLab' }} öffnen
+      In {{ isJira ? 'Jira' : 'GitLab' }} öffnen
     </AppButton>
   </div>
 </template>
@@ -77,21 +95,26 @@
 import { computed, ref, watch } from 'vue';
 import * as E from 'fp-ts/Either';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { ExternalLink, GitMerge, UserCheck, UserPlus, UserX } from 'lucide-vue-next';
+import { ExternalLink, Lock, UserCheck, UserPlus, UserX } from 'lucide-vue-next';
 import AppButton from '../../../../shared/ui/AppButton.vue';
+import ExternalKeyCopyBadge from '../../components/ExternalKeyCopyBadge.vue';
+import TodoLabelsPopover from '../../components/TodoLabelsPopover.vue';
+import TodoJiraStatusPopover from './TodoJiraStatusPopover.vue';
 import { assignExternalTodoToMe, type TodoDto } from '../../api';
 import { EVENT_TODOS_UPDATED, dispatchAppEvents } from '../../board/composables/todoHelpers';
 import {
-  getExternalKey,
   getExternalLabels,
   getExternalUrl,
-  isGitLabMr,
   isJiraTodo,
   isWaitingForOthers,
 } from '../../board/composables/externalTodoHelpers';
 
 const props = defineProps<{
   todo: TodoDto;
+}>();
+
+const emit = defineEmits<{
+  (e: 'todo-updated', todo: TodoDto): void;
 }>();
 
 const assigning = ref(false);
@@ -106,19 +129,12 @@ watch(
   }
 );
 
-const isMr = computed(() => isGitLabMr(props.todo));
-const externalKey = computed(() => getExternalKey(props.todo));
+const isJira = computed(() => isJiraTodo(props.todo));
 const externalUrl = computed(() => getExternalUrl(props.todo));
 const labels = computed(() => getExternalLabels(props.todo));
 const waitingForOthers = computed(() => isWaitingForOthers(props.todo));
-const scopeLabel = computed(() => props.todo.gitlab_repo_path || props.todo.jira_project_key || '');
+const scopeLabel = computed(() => (isJira.value ? props.todo.jira_project_key || '' : ''));
 const externalState = computed(() => props.todo.gitlab_state || props.todo.jira_state || '');
-
-const keyBadgeClass = computed(() => {
-  if (isMr.value) return 'bg-purple-500/15 text-purple-600 dark:text-purple-400';
-  if (isJiraTodo(props.todo)) return 'bg-blue-500/15 text-blue-600 dark:text-blue-400';
-  return 'bg-orange-500/15 text-orange-600 dark:text-orange-400';
-});
 
 const openExternalUrl = async (url: string) => {
   await openUrl(url);

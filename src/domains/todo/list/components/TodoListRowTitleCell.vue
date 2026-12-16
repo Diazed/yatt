@@ -4,19 +4,28 @@
     @click="$emit('open-todo')"
   >
     <div class="flex items-center gap-1.5 min-w-0">
-      <span
+      <TodoUnreadBubble
+        v-if="todo.has_unread_updates"
+        :reason="todo.unread_reason"
+        size="sm"
+      />
+      <ExternalKeyCopyBadge
         v-if="externalKey"
-        :class="[
-          'inline-flex items-center gap-0.5 px-1.5 py-0.25 rounded font-mono text-[11px] font-semibold shrink-0',
-          badgeClass,
-        ]"
+        :todo="todo"
+        compact
+        class="shrink-0"
+      />
+      <AppTooltip
+        v-if="todo.gitlab_confidential"
+        text="Vertrauliches GitLab-Issue"
       >
-        <GitMerge
-          v-if="isMr"
-          class="w-3 h-3"
-        />
-        {{ externalKey }}
-      </span>
+        <span
+          class="inline-flex items-center text-amber-600 dark:text-amber-400 shrink-0"
+          @click.stop
+        >
+          <Lock class="w-3 h-3" />
+        </span>
+      </AppTooltip>
       <AppTooltip :text="todo.title">
         <span
           :class="[
@@ -46,8 +55,8 @@
         </button>
       </AppTooltip>
       <div
-        v-if="todo.tags.length > 0"
-        class="hidden xl:flex items-center gap-1 shrink-0"
+        v-if="todo.tags.length > 0 || externalLabels.length > 0"
+        class="hidden lg:flex items-center gap-1 shrink-0"
       >
         <span
           v-for="tag in todo.tags.slice(0, 2)"
@@ -57,7 +66,18 @@
         >
           {{ tag.name }}
         </span>
+        <span
+          v-for="label in externalLabels.slice(0, 2)"
+          :key="label"
+          class="px-1.5 py-0.25 rounded-full text-[10px] font-medium bg-primary/10 text-primary whitespace-nowrap"
+        >
+          {{ label }}
+        </span>
       </div>
+      <TodoLabelsPopover
+        :todo="todo"
+        compact
+      />
     </div>
   </td>
 </template>
@@ -65,15 +85,17 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { ExternalLink, GitMerge } from 'lucide-vue-next';
+import { ExternalLink, Lock } from 'lucide-vue-next';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
+import ExternalKeyCopyBadge from '../../components/ExternalKeyCopyBadge.vue';
+import TodoLabelsPopover from '../../components/TodoLabelsPopover.vue';
+import TodoUnreadBubble from '../../components/TodoUnreadBubble.vue';
 import type { TodoDto } from '../../api';
 import {
   getExternalKey,
-  getExternalKeyBadgeClass,
+  getExternalLabels,
   getExternalProviderName,
   getExternalUrl,
-  isGitLabMr,
   isWaitingForOthers,
 } from '../../board/composables/externalTodoHelpers';
 
@@ -85,11 +107,10 @@ const props = defineProps<{
 defineEmits<{ (e: 'open-todo'): void }>();
 
 const externalKey = computed(() => getExternalKey(props.todo));
+const externalLabels = computed(() => getExternalLabels(props.todo));
 const externalUrl = computed(() => getExternalUrl(props.todo));
 const externalProvider = computed(() => getExternalProviderName(props.todo));
-const isMr = computed(() => isGitLabMr(props.todo));
 const waitingForOthers = computed(() => isWaitingForOthers(props.todo));
-const badgeClass = computed(() => getExternalKeyBadgeClass(props.todo));
 
 const openExternal = async (url: string) => {
   await openUrl(url);

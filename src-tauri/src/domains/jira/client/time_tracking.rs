@@ -1,22 +1,19 @@
 use serde_json::json;
 use crate::error::AppError;
 use super::adf::single_paragraph_adf;
-use super::http::{
-    api_prefix, apply_auth, build_http_client, check_status, map_network_error, normalize_base_url,
-    validate_credentials,
-};
+use super::http::{api_prefix, apply_auth, check_status, map_network_error, prepare_request};
 
 pub async fn update_issue_estimate(
     base_url: &str,
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
     estimated_seconds: Option<i32>,
 ) -> Result<(), AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     let endpoint = format!(
         "{}{}/issue/{}",
@@ -43,13 +40,13 @@ pub async fn add_worklog(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
     seconds: i32,
     comment_text: Option<&str>,
 ) -> Result<(), AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     let endpoint = format!(
         "{}{}/issue/{}/worklog",

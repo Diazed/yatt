@@ -79,6 +79,8 @@ fn maps_column_labels_tracks_assignee_changes_and_syncs_merge_requests() {
         reviewers: vec![me_user()],
         author: Some(other_user()),
         time_stats: None,
+        updated_at: None,
+        user_notes_count: 0,
     };
 
     let mr_res = reconcile_repo_merge_requests(&mut conn, &repo, std::slice::from_ref(&mr), &[])

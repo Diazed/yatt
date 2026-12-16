@@ -38,7 +38,7 @@ const createTodoCrudHandlers = (state: MockState): Record<string, MockHandler> =
       title: asStr(args.title), description: asOptStr(args.description), priority: asOptStr(args.priority) as MockTodo['priority'],
       due_date: asOptStr(args.dueDate), sort_order: state.todos.length, gitlab_repo_id: null, gitlab_repo_path: null,
       gitlab_issue_id: null, gitlab_iid: null, gitlab_url: null, gitlab_state: null, gitlab_labels: [],
-      gitlab_item_type: null, jira_project_id: null, jira_project_key: null, jira_issue_id: null,
+      gitlab_item_type: null, gitlab_confidential: false, jira_project_id: null, jira_project_key: null, jira_issue_id: null,
       jira_issue_key: null, jira_url: null, jira_state: null, jira_status_category: null,
       jira_labels: [], external_assigned_to_me: true, external_assignee_name: null,
       local_completed_while_gitlab_open: false,
@@ -47,6 +47,7 @@ const createTodoCrudHandlers = (state: MockState): Record<string, MockHandler> =
       tracked_seconds: 0,
       estimated_seconds: typeof args.estimatedSeconds === 'number' ? args.estimatedSeconds : null,
       external_logged_seconds: 0,
+      external_updated_at: null, external_comment_count: 0, has_unread_updates: false, unread_reason: null,
       is_timer_running: false, created_at: now, updated_at: now,
     }
     state.todos.push(todo)
@@ -79,6 +80,9 @@ const createTodoCrudHandlers = (state: MockState): Record<string, MockHandler> =
     Object.assign(todo, { status_id: st.id, status_name: st.name, status_color: st.color, status_system_role: st.system_role, sort_order: newOrder })
     return todo
   },
+})
+
+const createTodoActionHandlers = (state: MockState): Record<string, MockHandler> => ({
   start_todo_timer: (args) => {
     const todo = state.todos.find((t) => t.id === args.todoId)
     const actId = asOptStr(args.activityId) ?? todo?.activity_id ?? state.activities[0].id
@@ -93,6 +97,19 @@ const createTodoCrudHandlers = (state: MockState): Record<string, MockHandler> =
     return toTimelineDto(state, entry)
   },
   delete_todo: (args) => { const id = asStr(args.id); state.todos = state.todos.filter((t) => t.id !== id); cleanupTodoAttachments(state, id) },
+  mark_todo_read: (args) => {
+    const todo = state.todos.find((t) => t.id === args.id)
+    if (todo) Object.assign(todo, { has_unread_updates: false, unread_reason: null })
+    return todo ?? state.todos[0]
+  },
+  update_todo_tags: (args) => {
+    const todo = state.todos.find((t) => t.id === args.id)
+    if (!todo) return state.todos[0]
+    const tagIds = asStrArr(args.tagIds)
+    todo.tags = state.tags.filter((t) => tagIds.includes(t.id))
+    todo.updated_at = new Date().toISOString()
+    return todo
+  },
 })
 
 const createChecklistHandlers = (state: MockState): Record<string, MockHandler> => ({
@@ -115,5 +132,6 @@ const createChecklistHandlers = (state: MockState): Record<string, MockHandler> 
 
 export const createTodoHandlers = (state: MockState): Record<string, MockHandler> => ({
   ...createTodoCrudHandlers(state),
+  ...createTodoActionHandlers(state),
   ...createChecklistHandlers(state),
 })

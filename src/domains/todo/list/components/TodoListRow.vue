@@ -139,7 +139,8 @@ const props = defineProps<{ todo: TodoDto; statuses: TodoStatus[] }>();
 const emit = defineEmits<{
   (e: 'open-todo'): void; (e: 'move-todo', targetStatusId: string): void;
   (e: 'start-timer'): void; (e: 'stop-timer'): void;
-  (e: 'complete-todo'): void; (e: 'assign-to-me'): void; (e: 'delete-todo'): void;
+  (e: 'complete-todo'): void; (e: 'assign-to-me'): void;
+  (e: 'mark-read'): void; (e: 'delete-todo'): void;
 }>();
 
 const menuItems = computed(() =>
@@ -150,6 +151,7 @@ const menuItems = computed(() =>
     onComplete: () => emit('complete-todo'),
     onMoveToStatus: (statusId) => emit('move-todo', statusId),
     onAssignToMe: () => emit('assign-to-me'),
+    onMarkRead: () => emit('mark-read'),
     onDelete: () => emit('delete-todo'),
   })
 );

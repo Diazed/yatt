@@ -3,7 +3,8 @@
     :open="show"
     :title="dialogTitle"
     max-width="lg"
-    @update:open="show = $event"
+    priority="urgent"
+    @update:open="(val) => { if (!val) ignore(); }"
   >
     <template #header-prefix>
       <PauseCircle
@@ -64,15 +65,23 @@
           Weiter als Arbeitszeit
         </AppButton>
         <AppButton
-          v-if="plan.canBookCoffeeBreak"
+          v-if="plan.canBookPaidBreak"
           variant="secondary"
           size="sm"
+          title="Zählt als Arbeitszeit"
           :loading="loading && activeAction === 'coffee'"
           :disabled="loading && activeAction !== 'coffee'"
           @click="bookAsPause(true)"
         >
-          <Coffee class="w-3.5 h-3.5 mr-1.5" />
-          Als Kaffeepause buchen
+          <Coffee
+            v-if="plan.isCoffeeBreakRecommended"
+            class="w-3.5 h-3.5 mr-1.5"
+          />
+          <Briefcase
+            v-else
+            class="w-3.5 h-3.5 mr-1.5"
+          />
+          {{ plan.isCoffeeBreakRecommended ? 'Als Kaffeepause buchen' : 'Als Arbeitspause buchen' }}
         </AppButton>
         <AppButton
           variant="secondary"
@@ -99,13 +108,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import moment from 'moment';
-import { Clock, Coffee, PauseCircle } from 'lucide-vue-next';
+import { Briefcase, Clock, Coffee, PauseCircle } from 'lucide-vue-next';
 import AppDialog from '../../../../shared/ui/AppDialog.vue';
 import AppButton from '../../../../shared/ui/AppButton.vue';
 import ActivityAutocomplete from '../../../activity/autocomplete/components/ActivityAutocomplete.vue';
 import { useSettings } from '../../../setting/composables/useSettings';
 import { formatDurationDisplay } from '../../composables/timeDurationHelpers';
+import { formatAbsenceTimeRange } from '../composables/awayPausePolicy';
 import { useAwayDialog } from '../composables/useAwayDialog';
 import AbsenceHeroCard from './AbsenceHeroCard.vue';
 import PausedReturnActions from './PausedReturnActions.vue';
@@ -152,14 +161,15 @@ const heroSubtitle = computed(() =>
     : 'Soll diese Zeit als Pause gebucht, weitergezählt oder auf eine andere Tätigkeit umgebucht werden?'
 );
 
-const timeRangeLabel = computed(() => {
-  const start =
-    plan.value.mode === 'paused' && openPause.value
-      ? moment.utc(openPause.value.start_time).local()
-      : moment(awayStartTime.value ?? new Date());
-  const end = moment(awayEndTime.value ?? new Date());
-  return `${start.format('HH:mm')} – ${end.format('HH:mm')}`;
-});
+const timeRangeLabel = computed(() =>
+  formatAbsenceTimeRange({
+    mode: plan.value.mode,
+    openPause: openPause.value,
+    startTime: awayStartTime.value,
+    endTime: awayEndTime.value,
+    showSeconds: settings.value.show_seconds === 'true',
+  })
+);
 
 defineExpose({
   open,

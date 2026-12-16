@@ -3,7 +3,8 @@
     :open="show"
     :title="dialogTitle"
     max-width="lg"
-    @update:open="show = $event"
+    priority="urgent"
+    @update:open="(val) => { if (!val) ignore(); }"
   >
     <template #header-prefix>
       <PauseCircle
@@ -62,15 +63,23 @@
           Nicht als Arbeitszeit
         </AppButton>
         <AppButton
-          v-if="plan.canBookCoffeeBreak"
+          v-if="plan.canBookPaidBreak"
           variant="secondary"
           size="sm"
+          title="Zählt als Arbeitszeit"
           :loading="loading && activeAction === 'coffee'"
           :disabled="loading && activeAction !== 'coffee'"
           @click="bookAsPause(true)"
         >
-          <Coffee class="w-3.5 h-3.5 mr-1.5" />
-          Als Kaffeepause buchen
+          <Coffee
+            v-if="plan.isCoffeeBreakRecommended"
+            class="w-3.5 h-3.5 mr-1.5"
+          />
+          <Briefcase
+            v-else
+            class="w-3.5 h-3.5 mr-1.5"
+          />
+          {{ plan.isCoffeeBreakRecommended ? 'Als Kaffeepause buchen' : 'Als Arbeitspause buchen' }}
         </AppButton>
         <AppButton
           variant="primary"
@@ -88,12 +97,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Coffee, Moon, PauseCircle } from 'lucide-vue-next';
-import moment from 'moment';
+import { Briefcase, Coffee, Moon, PauseCircle } from 'lucide-vue-next';
 import AppDialog from '../../../../shared/ui/AppDialog.vue';
 import AppButton from '../../../../shared/ui/AppButton.vue';
 import { useSettings } from '../../../setting/composables/useSettings';
 import { formatDurationDisplay } from '../../composables/timeDurationHelpers';
+import { formatAbsenceTimeRange } from '../../away_dialog/composables/awayPausePolicy';
 import { useSuspendDialog } from '../composables/useSuspendDialog';
 import AbsenceHeroCard from '../../away_dialog/components/AbsenceHeroCard.vue';
 import PausedReturnActions from '../../away_dialog/components/PausedReturnActions.vue';
@@ -104,6 +113,7 @@ const showSeconds = computed(() => settings.value.show_seconds === 'true');
 const {
   show,
   activeActivityName,
+  openPause,
   loading,
   activeAction,
   suspendStartTime,
@@ -118,14 +128,16 @@ const {
   stopWhilePaused,
 } = useSuspendDialog();
 
-const timeFormat = computed(() => (showSeconds.value ? 'HH:mm:ss' : 'HH:mm'));
-
-const timeRangeLabel = computed(() => {
-  if (!suspendStartTime.value || !suspendEndTime.value) return '';
-  const startStr = moment(suspendStartTime.value).format(timeFormat.value);
-  const endStr = moment(suspendEndTime.value).format(timeFormat.value);
-  return `${startStr} – ${endStr} Uhr`;
-});
+const timeRangeLabel = computed(() =>
+  formatAbsenceTimeRange({
+    mode: plan.value.mode,
+    openPause: openPause.value,
+    startTime: suspendStartTime.value,
+    endTime: suspendEndTime.value,
+    showSeconds: showSeconds.value,
+    withSuffix: true,
+  })
+);
 
 const formattedDuration = computed(() =>
   formatDurationDisplay(plan.value.effectiveDurationSeconds, showSeconds.value)
@@ -148,5 +160,5 @@ const heroSubtitle = computed(() => {
   return `Der PC war ausgeschaltet oder im Ruhezustand, während ${activeActivityName.value} lief.`;
 });
 
-defineExpose({ open });
+defineExpose({ open, isOpen: show });
 </script>

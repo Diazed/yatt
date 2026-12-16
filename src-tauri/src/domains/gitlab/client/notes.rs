@@ -3,8 +3,8 @@ use serde_json::json;
 use crate::error::AppError;
 use super::super::models::GitLabApiUser;
 use super::http::{
-    build_http_client, map_network_error, normalize_base_url, parse_json_response,
-    parse_write_json_response, validate_token, PRIVATE_TOKEN_HEADER,
+    map_network_error, parse_json_response, parse_write_json_response, prepare_request,
+    PRIVATE_TOKEN_HEADER,
 };
 
 #[derive(Debug, Clone, Deserialize)]
@@ -25,11 +25,11 @@ pub struct GitLabApiNote {
 async fn fetch_notes_endpoint(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     endpoint_suffix: &str,
+    only_system: bool,
 ) -> Result<Vec<GitLabApiNote>, AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    let clean_token = validate_token(token)?;
-    let client = build_http_client()?;
+    let (normalized_url, clean_token, client) = prepare_request(base_url, token, allow_insecure)?;
     let endpoint = format!("{}/api/v4/{}", normalized_url, endpoint_suffix);
 
     let response = client
@@ -41,19 +41,21 @@ async fn fetch_notes_endpoint(
         .map_err(map_network_error)?;
 
     let notes: Vec<GitLabApiNote> = parse_json_response(response).await?;
-    Ok(notes.into_iter().filter(|n| !n.system).collect())
+    Ok(notes
+        .into_iter()
+        .filter(|n| n.system == only_system)
+        .collect())
 }
 
 async fn add_note_endpoint(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     endpoint_suffix: &str,
     body: &str,
     internal: bool,
 ) -> Result<(), AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    let clean_token = validate_token(token)?;
-    let client = build_http_client()?;
+    let (normalized_url, clean_token, client) = prepare_request(base_url, token, allow_insecure)?;
     let endpoint = format!("{}/api/v4/{}", normalized_url, endpoint_suffix);
 
     let mut payload = serde_json::Map::new();
@@ -77,13 +79,33 @@ async fn add_note_endpoint(
 pub async fn fetch_issue_notes(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     iid: i32,
 ) -> Result<Vec<GitLabApiNote>, AppError> {
     fetch_notes_endpoint(
         base_url,
         token,
+        allow_insecure,
         &format!("projects/{}/issues/{}/notes", gitlab_project_id, iid),
+        false,
+    )
+    .await
+}
+
+pub async fn fetch_issue_system_notes(
+    base_url: &str,
+    token: &str,
+    allow_insecure: bool,
+    gitlab_project_id: i32,
+    iid: i32,
+) -> Result<Vec<GitLabApiNote>, AppError> {
+    fetch_notes_endpoint(
+        base_url,
+        token,
+        allow_insecure,
+        &format!("projects/{}/issues/{}/notes", gitlab_project_id, iid),
+        true,
     )
     .await
 }
@@ -91,13 +113,16 @@ pub async fn fetch_issue_notes(
 pub async fn fetch_merge_request_notes(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     iid: i32,
 ) -> Result<Vec<GitLabApiNote>, AppError> {
     fetch_notes_endpoint(
         base_url,
         token,
+        allow_insecure,
         &format!("projects/{}/merge_requests/{}/notes", gitlab_project_id, iid),
+        false,
     )
     .await
 }
@@ -105,6 +130,7 @@ pub async fn fetch_merge_request_notes(
 pub async fn add_issue_note(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     iid: i32,
     body: &str,
@@ -113,6 +139,7 @@ pub async fn add_issue_note(
     add_note_endpoint(
         base_url,
         token,
+        allow_insecure,
         &format!("projects/{}/issues/{}/notes", gitlab_project_id, iid),
         body,
         internal,
@@ -123,6 +150,7 @@ pub async fn add_issue_note(
 pub async fn add_merge_request_note(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     iid: i32,
     body: &str,
@@ -131,6 +159,7 @@ pub async fn add_merge_request_note(
     add_note_endpoint(
         base_url,
         token,
+        allow_insecure,
         &format!("projects/{}/merge_requests/{}/notes", gitlab_project_id, iid),
         body,
         internal,

@@ -43,6 +43,7 @@ diesel::table! {
         username -> Nullable<Text>,
         gitlab_user_id -> Nullable<Integer>,
         created_at -> Timestamp,
+        allow_insecure -> Bool,
     }
 }
 
@@ -74,6 +75,7 @@ diesel::table! {
         account_id -> Nullable<Text>,
         display_name -> Nullable<Text>,
         created_at -> Timestamp,
+        allow_insecure -> Bool,
     }
 }
 
@@ -235,6 +237,11 @@ diesel::table! {
         external_assignee_name -> Nullable<Text>,
         estimated_seconds -> Nullable<Integer>,
         external_logged_seconds -> Integer,
+        external_updated_at -> Nullable<Text>,
+        external_comment_count -> Integer,
+        has_unread_updates -> Bool,
+        unread_reason -> Nullable<Text>,
+        gitlab_confidential -> Bool,
     }
 }
 

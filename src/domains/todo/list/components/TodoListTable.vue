@@ -78,6 +78,7 @@
             @stop-timer="$emit('stop-timer', todo)"
             @complete-todo="$emit('complete-todo', todo)"
             @assign-to-me="$emit('assign-to-me', todo)"
+            @mark-read="$emit('mark-read', todo)"
             @delete-todo="confirmRemove(todo)"
           />
 
@@ -86,7 +87,21 @@
               colspan="8"
               class="py-10 text-center text-sm text-text-muted"
             >
-              Keine passenden Todos gefunden.
+              <template v-if="todos.length > 0">
+                <p class="mb-2.5">
+                  Alle passenden Todos sind über den Status-Filter ausgeblendet.
+                </p>
+                <AppButton
+                  variant="secondary"
+                  size="sm"
+                  @click="$emit('show-all-statuses')"
+                >
+                  Alle Status anzeigen
+                </AppButton>
+              </template>
+              <template v-else>
+                Keine passenden Todos gefunden.
+              </template>
             </td>
           </tr>
         </tbody>
@@ -100,6 +115,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { ArrowUpDown } from 'lucide-vue-next';
+import AppButton from '../../../../shared/ui/AppButton.vue';
 import AppCard from '../../../../shared/ui/AppCard.vue';
 import ConfirmDialog from '../../../../core/components/ConfirmDialog.vue';
 import TodoListRow from './TodoListRow.vue';
@@ -109,7 +125,7 @@ import { useTodoList } from '../composables/useTodoList';
 const props = defineProps<{
   todos: TodoDto[];
   statuses: TodoStatus[];
-  showDone: boolean;
+  hiddenStatusIds: string[];
 }>();
 
 const emit = defineEmits<{
@@ -119,7 +135,9 @@ const emit = defineEmits<{
   (e: 'stop-timer', todo: TodoDto): void;
   (e: 'complete-todo', todo: TodoDto): void;
   (e: 'assign-to-me', todo: TodoDto): void;
+  (e: 'mark-read', todo: TodoDto): void;
   (e: 'delete-todo', todoId: string): void;
+  (e: 'show-all-statuses'): void;
 }>();
 
 const confirmRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
@@ -127,7 +145,7 @@ const confirmRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 const { toggleSort, visibleTodos } = useTodoList({
   getTodos: () => props.todos,
   getStatuses: () => props.statuses,
-  getShowDone: () => props.showDone,
+  getHiddenStatusIds: () => props.hiddenStatusIds,
 });
 
 const confirmRemove = async (todo: TodoDto) => {

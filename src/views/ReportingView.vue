@@ -1,18 +1,20 @@
 <template>
   <PageContainer>
     <AppStack gap="md">
-      <ReportingSettingsHint />
-
       <!-- Filters Card -->
       <AppCard padding="sm">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div class="w-full max-w-xs">
-            <date-range-filter
-              :loading="loading"
-              :default-preset="defaultDatePreset"
-              @update:date-range="setDateRange"
-            />
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <ReportingPeriodPager
+            :unit="periodUnit"
+            :start-date="startDateObj"
+            :end-date="endDateObj"
+            :active-preset="activePreset"
+            :loading="loading"
+            @select-unit="selectPeriodUnit"
+            @step="stepPeriod"
+            @jump-current="jumpToCurrentPeriod"
+            @select-range="selectRange"
+          />
           <AppButton
             variant="secondary"
             size="sm"
@@ -30,6 +32,7 @@
           ref="dataTableRef"
           :headers="reportHeaders"
           :items="tableItems"
+          storage-key="reporting-table"
           hide-create
           copyable-cells
           search-label="Reporting durchsuchen..."
@@ -113,6 +116,8 @@
 
     <DayAdjustmentDialog
       v-model:open="adjustmentDialogOpen"
+      :initial-date="startDateStr"
+      :initial-end-date="endDateStr"
       :existing-adjustment="editingAdjustment"
     />
 
@@ -127,12 +132,11 @@ import AppStack from '../shared/layout/AppStack.vue';
 import AppCard from '../shared/ui/AppCard.vue';
 import AppButton from '../shared/ui/AppButton.vue';
 import AppTooltip from '../shared/ui/AppTooltip.vue';
-import DateRangeFilter from '../core/components/DateRangeFilter.vue';
+import ReportingPeriodPager from '../domains/time_tracking/reporting/components/ReportingPeriodPager.vue';
 import CustomDataTable from '../core/components/CustomDataTable.vue';
 import DayAdjustmentDialog from '../domains/time_tracking/components/DayAdjustmentDialog.vue';
 import ReportingSummaryFooter from '../domains/time_tracking/reporting/components/ReportingSummaryFooter.vue';
 import ReportingExportToast from '../domains/time_tracking/reporting/components/ReportingExportToast.vue';
-import ReportingSettingsHint from '../domains/time_tracking/reporting/components/ReportingSettingsHint.vue';
 import { useReporting } from '../domains/time_tracking/reporting/composables/useReporting';
 import { useReportingExport } from '../domains/time_tracking/reporting/composables/useReportingExport';
 import type { ReportRow } from '../domains/time_tracking/reporting/composables/reportingHelpers';
@@ -140,9 +144,10 @@ import type { DayAdjustment } from '../domains/time_tracking/api';
 import { CalendarClock, CalendarPlus, ClipboardCopy, Copy, Download } from 'lucide-vue-next';
 
 const {
-  loading, defaultDatePreset, startDateStr, endDateStr, timeFormat, numberFormat,
-  headers, tableItems, dayAdjustments, summary, setDateRange, removeDayAdjustment,
-  formatDuration, formatSignedDuration,
+  loading, startDateObj, endDateObj, periodUnit, activePreset, startDateStr, endDateStr,
+  timeFormat, numberFormat, headers, tableItems, dayAdjustments, summary,
+  selectPeriodUnit, stepPeriod, jumpToCurrentPeriod, selectRange,
+  removeDayAdjustment, formatDuration, formatSignedDuration,
 } = useReporting();
 
 const { toastMessage, copyCell, copySingleRow, copyAllRowsForExcel, downloadCsv } =
@@ -158,8 +163,9 @@ const dataTableRef = ref<DataTableExpose | null>(null);
 const getExportScope = () => {
   const rows = dataTableRef.value?.getProcessedRows() ?? tableItems.value;
   const visibleKeys = dataTableRef.value?.getVisibleColumnKeys();
+  const headerMap = new Map(headers.value.map((h) => [h.key, h]));
   const visibleHeaders = visibleKeys
-    ? headers.value.filter((h) => visibleKeys.includes(h.key))
+    ? visibleKeys.map((k) => headerMap.get(k)).filter((h): h is (typeof headers.value)[number] => Boolean(h))
     : headers.value;
   return { rows, visibleHeaders };
 };

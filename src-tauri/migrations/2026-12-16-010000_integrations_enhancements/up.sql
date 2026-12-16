@@ -1,0 +1,3 @@
+ALTER TABLE gitlab_connections ADD COLUMN allow_insecure BOOLEAN NOT NULL DEFAULT 0;
+ALTER TABLE jira_connections ADD COLUMN allow_insecure BOOLEAN NOT NULL DEFAULT 0;
+ALTER TABLE todos ADD COLUMN gitlab_confidential BOOLEAN NOT NULL DEFAULT 0;

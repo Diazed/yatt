@@ -21,6 +21,7 @@ export type {
   CreateTodoPayload, UpdateTodoPayload, StatusMappingRule, TodoAttachmentDto,
   UpdateTodoStatusPayload,
 }
+export type { JiraTransitionOptionDto, ExternalCommitDto } from './types'
 
 export {
   saveTodoAttachment,
@@ -28,6 +29,12 @@ export {
   getTodoAttachmentData,
   deleteTodoAttachment,
 } from './attachments'
+
+export {
+  markTodoRead, updateTodoTags, getTodoExternalLabelOptions,
+  updateTodoExternalLabels, getJiraTodoTransitions, transitionJiraTodo,
+  fetchGitLabImage, getExternalCommits,
+} from './externalActions'
 
 export const getTodoStatuses = (): TE.TaskEither<AppError, TodoStatus[]> =>
   invokeTask<TodoStatus[]>('get_todo_statuses')

@@ -25,12 +25,11 @@
         class="card overflow-hidden"
       >
         <!-- Accordion Header -->
-        <div class="w-full px-5 py-3.5 bg-surface hover:bg-surface-hover/50 flex items-center justify-between gap-2 border-b border-border/50 transition">
-          <button
-            type="button"
-            class="flex items-center justify-between flex-1 min-w-0 text-left select-none cursor-pointer"
-            @click="toggleGroup(group.date)"
-          >
+        <div
+          class="w-full px-5 py-3.5 bg-surface hover:bg-surface-hover/50 flex items-center justify-between gap-2 border-b border-border/50 transition cursor-pointer select-none"
+          @click="toggleGroup(group.date)"
+        >
+          <div class="flex items-center justify-between flex-1 min-w-0">
             <div class="flex items-center gap-4 flex-1 min-w-0">
               <div class="flex items-center gap-2 font-bold text-sm text-text-main w-32 shrink-0">
                 <Calendar class="w-4 h-4 text-primary" />
@@ -59,7 +58,7 @@
                 {{ formatSecs(group.totalPauseSeconds) }}
               </span>
             </div>
-          </button>
+          </div>
 
           <div class="flex items-center gap-1 shrink-0">
             <AppTooltip text="Zeitblock einfügen">
@@ -67,7 +66,7 @@
                 type="button"
                 aria-label="Zeitblock einfügen"
                 class="p-1.5 rounded-lg text-text-muted hover:text-primary hover:bg-primary/10 transition cursor-pointer"
-                @click="openCreateForDay(group)"
+                @click.stop="openCreateForDay(group)"
               >
                 <Plus class="w-4 h-4" />
               </button>
@@ -75,8 +74,9 @@
             <button
               type="button"
               aria-label="Tag ein- oder ausklappen"
+              :aria-expanded="isGroupExpanded(group.date)"
               class="p-1.5 rounded-lg text-text-muted hover:text-text-main transition cursor-pointer"
-              @click="toggleGroup(group.date)"
+              @click.stop="toggleGroup(group.date)"
             >
               <ChevronDown
                 :class="[

@@ -9,7 +9,7 @@ use crate::error::AppError;
 use crate::schema::todos;
 use super::{
     current_utc_timestamp, is_bidi_enabled_for_todo, load_gitlab_context, load_jira_context,
-    BIDI_SYNC_WORKLOG,
+    resolve_outbound_external_updated_at, BIDI_SYNC_WORKLOG,
 };
 
 static WORKLOG_LOCK: OnceLock<tauri::async_runtime::Mutex<()>> = OnceLock::new();
@@ -66,6 +66,7 @@ pub async fn log_external_worklog(
         gl_client::add_spent_time(
             &connection.base_url,
             &token,
+            connection.allow_insecure,
             repo.gitlab_project_id,
             iid,
             todo.gitlab_item_type.as_deref() == Some("merge_request"),
@@ -80,6 +81,8 @@ pub async fn log_external_worklog(
                 .set((
                     todos::external_logged_seconds
                         .eq(todo.external_logged_seconds + effective_seconds),
+                    todos::external_updated_at
+                        .eq(Some(resolve_outbound_external_updated_at(None))),
                     todos::updated_at.eq(current_utc_timestamp()),
                 ))
                 .execute(&mut conn)?;
@@ -99,6 +102,7 @@ pub async fn log_external_worklog(
             &connection.auth_type,
             connection.email.as_deref(),
             &token,
+            connection.allow_insecure,
             issue_key,
             effective_seconds,
             comment.as_deref(),
@@ -111,6 +115,8 @@ pub async fn log_external_worklog(
                 .set((
                     todos::external_logged_seconds
                         .eq(todo.external_logged_seconds + effective_seconds),
+                    todos::external_updated_at
+                        .eq(Some(resolve_outbound_external_updated_at(None))),
                     todos::updated_at.eq(current_utc_timestamp()),
                 ))
                 .execute(&mut conn)?;

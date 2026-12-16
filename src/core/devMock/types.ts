@@ -1,4 +1,5 @@
 import type {
+  MockExternalComment,
   MockGitLabConnection,
   MockGitLabRepo,
   MockJiraConnection,
@@ -93,6 +94,7 @@ export interface MockState {
   meetings: MockMeeting[]
   todoStatuses: MockTodoStatus[]
   todos: MockTodo[]
+  externalComments: Record<string, MockExternalComment[]>
   todoAttachments: MockTodoAttachment[]
   todoAttachmentData: Record<string, string>
   gitlabConnections: MockGitLabConnection[]

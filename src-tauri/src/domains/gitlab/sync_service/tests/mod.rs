@@ -53,6 +53,7 @@ pub(super) fn setup_test_db() -> (SqliteConnection, GitLabRepo) {
         username: Some("maik".to_string()),
         gitlab_user_id: Some(42),
         created_at: now,
+        allow_insecure: false,
     };
 
     diesel::insert_into(gitlab_connections::table)
@@ -119,5 +120,8 @@ pub(super) fn sample_issue(
         assignees: vec![me_user()],
         assignee: Some(me_user()),
         time_stats: None,
+        updated_at: None,
+        user_notes_count: 0,
+        confidential: false,
     }
 }

@@ -13,7 +13,7 @@ const PRIORITY_RANK: Record<TodoPriority, number> = {
 export function useTodoList(options: {
   getTodos: () => TodoDto[];
   getStatuses: () => TodoStatus[];
-  getShowDone: () => boolean;
+  getHiddenStatusIds: () => string[];
 }) {
   const sortKey = ref<TodoSortKey>('status');
   const sortAsc = ref(true);
@@ -28,10 +28,8 @@ export function useTodoList(options: {
   };
 
   const visibleTodos = computed(() => {
-    const showDone = options.getShowDone();
-    const list = options.getTodos().filter(
-      (todo) => showDone || todo.status_system_role !== 'done'
-    );
+    const hiddenSet = new Set(options.getHiddenStatusIds());
+    const list = options.getTodos().filter((todo) => !hiddenSet.has(todo.status_id));
 
     const statusOrderMap = new Map<string, number>();
     for (const st of options.getStatuses()) {

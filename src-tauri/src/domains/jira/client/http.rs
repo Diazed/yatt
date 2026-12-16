@@ -39,6 +39,18 @@ pub fn normalize_base_url(base_url: &str) -> Result<String, AppError> {
     Ok(cleaned)
 }
 
+pub(crate) fn validate_url_security(
+    normalized_url: &str,
+    allow_insecure: bool,
+) -> Result<(), AppError> {
+    if !allow_insecure && normalized_url.to_ascii_lowercase().starts_with("http://") {
+        return Err(AppError::new(
+            "Unsichere HTTP-Verbindungen sind nicht erlaubt. Verwende https:// oder aktiviere 'Unsichere Verbindungen erlauben'.",
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn validate_credentials(
     auth_type: &str,
     email: Option<&str>,
@@ -55,16 +67,31 @@ pub(super) fn validate_credentials(
     Ok(())
 }
 
-pub(super) fn build_http_client() -> Result<Client, AppError> {
-    Client::builder()
-        .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
-        .build()
-        .map_err(|err| {
-            AppError::new(&format!(
-                "HTTP-Client konnte nicht initialisiert werden: {}",
-                err
-            ))
-        })
+pub(super) fn build_http_client(allow_insecure: bool) -> Result<Client, AppError> {
+    let mut builder = Client::builder().timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS));
+    if allow_insecure {
+        builder = builder.danger_accept_invalid_certs(true);
+    }
+    builder.build().map_err(|err| {
+        AppError::new(&format!(
+            "HTTP-Client konnte nicht initialisiert werden: {}",
+            err
+        ))
+    })
+}
+
+pub(super) fn prepare_request(
+    base_url: &str,
+    auth_type: &str,
+    email: Option<&str>,
+    token: &str,
+    allow_insecure: bool,
+) -> Result<(String, Client), AppError> {
+    let normalized_url = normalize_base_url(base_url)?;
+    validate_url_security(&normalized_url, allow_insecure)?;
+    validate_credentials(auth_type, email, token)?;
+    let client = build_http_client(allow_insecure)?;
+    Ok((normalized_url, client))
 }
 
 pub(super) fn apply_auth(

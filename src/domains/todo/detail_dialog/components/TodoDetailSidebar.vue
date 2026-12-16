@@ -6,6 +6,8 @@
         :statuses="availableStatuses"
         :projects="availableProjects"
         :activities="filteredActivities"
+        @change-status="$emit('change-status', $event)"
+        @todo-updated="$emit('todo-updated', $event)"
       />
       <TodoTimeTrackingPanel
         :estimate-input="estimateInput"
@@ -77,5 +79,7 @@ defineEmits<{
   (e: 'update:dueDate', v: string): void
   (e: 'update:estimateInput', v: string): void
   (e: 'update:tagIds', v: string[]): void
+  (e: 'change-status', statusId: string): void
+  (e: 'todo-updated', todo: TodoDto): void
 }>()
 </script>

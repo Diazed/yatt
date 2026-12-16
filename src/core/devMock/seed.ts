@@ -65,12 +65,14 @@ export const createInitialMockState = (): MockState => {
       { id: 'st-done', name: 'Erledigt', color: '#10b981', sort_order: 3, system_role: 'done', gitlab_labels: [], gitlab_label_rules: [], jira_statuses: ['Done'], jira_status_rules: [{ value: 'Done', auto_apply: true }] },
     ],
     todos: createSeedTodos(tags, nowIso),
+    externalComments: {},
     ...createSeedGitLab(nowIso),
     settings: [
       { key: 'theme_mode', value: 'dark' },
       { key: 'daily_target_hours', value: '8' },
       { key: 'idle_threshold_minutes', value: '10' },
-      { key: 'gitlab_auto_sync_interval', value: '0' },
+      { key: 'gitlab_sync_interval_minutes', value: '15' },
+      { key: 'gitlab_sync_on_startup', value: 'true' },
     ],
     idleSeconds: 0,
   }

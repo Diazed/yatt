@@ -3,8 +3,8 @@ use reqwest::Client;
 use crate::error::AppError;
 use super::super::models::GitLabApiIssue;
 use super::http::{
-    build_http_client, map_network_error, normalize_base_url, parse_json_response, parse_scopes,
-    validate_token, IID_CHUNK_SIZE, ISSUES_PER_PAGE, MAX_ISSUE_PAGES, PRIVATE_TOKEN_HEADER,
+    map_network_error, parse_json_response, parse_scopes, prepare_request, IID_CHUNK_SIZE,
+    ISSUES_PER_PAGE, MAX_ISSUE_PAGES, PRIVATE_TOKEN_HEADER,
 };
 use super::issues_graphql::fetch_explicitly_subscribed_issues;
 
@@ -82,6 +82,7 @@ async fn fetch_rest_issues_for_scope(
 pub async fn fetch_open_issues(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     path_with_namespace: &str,
     sync_scope: &str,
@@ -89,9 +90,7 @@ pub async fn fetch_open_issues(
     label_filter: Option<&str>,
     exclude_label_filter: Option<&str>,
 ) -> Result<Vec<GitLabApiIssue>, AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    let clean_token = validate_token(token)?;
-    let client = build_http_client()?;
+    let (normalized_url, clean_token, client) = prepare_request(base_url, token, allow_insecure)?;
     let endpoint = format!(
         "{}/api/v4/projects/{}/issues",
         normalized_url, gitlab_project_id
@@ -151,6 +150,7 @@ pub async fn fetch_open_issues(
 pub async fn fetch_issues_by_iids(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     iids: &[i32],
 ) -> Result<Vec<GitLabApiIssue>, AppError> {
@@ -158,9 +158,7 @@ pub async fn fetch_issues_by_iids(
         return Ok(Vec::new());
     }
 
-    let normalized_url = normalize_base_url(base_url)?;
-    let clean_token = validate_token(token)?;
-    let client = build_http_client()?;
+    let (normalized_url, clean_token, client) = prepare_request(base_url, token, allow_insecure)?;
     let endpoint = format!(
         "{}/api/v4/projects/{}/issues",
         normalized_url, gitlab_project_id

@@ -12,6 +12,7 @@ pub struct GitLabConnection {
     pub username: Option<String>,
     pub gitlab_user_id: Option<i32>,
     pub created_at: NaiveDateTime,
+    pub allow_insecure: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable)]
@@ -42,6 +43,7 @@ pub struct GitLabConnectionDto {
     pub gitlab_user_id: Option<i32>,
     pub has_token: bool,
     pub created_at: NaiveDateTime,
+    pub allow_insecure: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,6 +123,12 @@ pub struct GitLabApiIssue {
     pub assignee: Option<GitLabApiUser>,
     #[serde(default)]
     pub time_stats: Option<GitLabTimeStats>,
+    #[serde(default)]
+    pub updated_at: Option<String>,
+    #[serde(default)]
+    pub user_notes_count: i32,
+    #[serde(default)]
+    pub confidential: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +151,10 @@ pub struct GitLabApiMergeRequest {
     pub author: Option<GitLabApiUser>,
     #[serde(default)]
     pub time_stats: Option<GitLabTimeStats>,
+    #[serde(default)]
+    pub updated_at: Option<String>,
+    #[serde(default)]
+    pub user_notes_count: i32,
 }
 
 #[derive(Debug, Clone, Deserialize)]

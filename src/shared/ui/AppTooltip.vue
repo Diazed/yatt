@@ -9,7 +9,8 @@
           v-if="text"
           :side="side"
           :side-offset="6"
-          class="z-50 max-w-xs whitespace-pre-line rounded-md bg-surface border border-border px-2.5 py-1.5 text-xs font-medium leading-relaxed text-text-main shadow-lg select-none"
+          class="max-w-xs whitespace-pre-line rounded-md bg-surface border border-border px-2.5 py-1.5 text-xs font-medium leading-relaxed text-text-main shadow-lg select-none"
+          :class="portalZClass"
         >
           {{ text }}
         </TooltipContent>
@@ -26,6 +27,9 @@ import {
   TooltipRoot,
   TooltipTrigger,
 } from 'reka-ui';
+import { usePortalLayerZClass } from './dialogLayerContext';
+
+const portalZClass = usePortalLayerZClass('z-50');
 
 withDefaults(
   defineProps<{

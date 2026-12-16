@@ -30,35 +30,38 @@
 
     <div class="relative z-[2] space-y-1.5">
       <div
-        v-if="todo.project_name || todo.activity_name || priorityMeta"
+        v-if="showHeaderRow"
         class="flex items-center justify-between gap-1.5 text-[11px]"
       >
         <div class="flex items-center gap-1.5 min-w-0 text-text-muted">
+          <TodoUnreadBubble
+            v-if="todo.has_unread_updates"
+            :reason="todo.unread_reason"
+            size="sm"
+          />
           <span
             v-if="todo.activity_color"
             class="w-1.5 h-1.5 rounded-full shrink-0"
             :style="{ backgroundColor: todo.activity_color }"
           />
-          <span class="truncate">
-            <template v-if="todo.project_name">{{ todo.project_name }}</template>
-            <template v-if="todo.project_name && todo.activity_name"> / </template>
-            <template v-if="todo.activity_name">{{ todo.activity_name }}</template>
-          </span>
+          <span class="truncate">{{ [todo.project_name, todo.activity_name].filter(Boolean).join(' / ') }}</span>
         </div>
-        <AppTooltip
-          v-if="priorityMeta && priorityIcon"
-          :text="`Priorität: ${priorityMeta.label}`"
-        >
-          <span
-            :class="['inline-flex items-center justify-center shrink-0', priorityMeta.iconClass]"
-            @click.stop
+        <div class="flex items-center gap-1 shrink-0">
+          <AppTooltip
+            v-if="priorityMeta && priorityIcon"
+            :text="`Priorität: ${priorityMeta.label}`"
           >
-            <component
-              :is="priorityIcon"
-              class="w-3.5 h-3.5"
-            />
-          </span>
-        </AppTooltip>
+            <span
+              :class="['inline-flex items-center justify-center shrink-0', priorityMeta.iconClass]"
+              @click.stop
+            >
+              <component
+                :is="priorityIcon"
+                class="w-3.5 h-3.5"
+              />
+            </span>
+          </AppTooltip>
+        </div>
       </div>
 
       <div class="flex items-start gap-2 pr-6">
@@ -76,19 +79,23 @@
             visuallyDone ? 'text-text-muted' : 'text-text-main',
           ]"
         >
-          <span
+          <ExternalKeyCopyBadge
             v-if="externalKey"
-            :class="[
-              'inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold mr-1 px-1 py-0.25 rounded align-middle',
-              badgeClass,
-            ]"
+            :todo="todo"
+            compact
+            class="mr-1 align-middle"
+          />
+          <AppTooltip
+            v-if="todo.gitlab_confidential"
+            text="Vertrauliches GitLab-Issue"
           >
-            <GitMerge
-              v-if="isMr"
-              class="w-3 h-3"
-            />
-            {{ externalKey }}
-          </span>
+            <span
+              class="inline-flex items-center align-middle mr-1 text-amber-600 dark:text-amber-400"
+              @click.stop
+            >
+              <Lock class="w-3 h-3" />
+            </span>
+          </AppTooltip>
           <span :class="['todo-strike', visuallyDone && 'todo-strike-active']">
             {{ todo.title }}
           </span>
@@ -111,6 +118,7 @@
         <TodoCardMeta
           :todo="todo"
           :is-done="isDone"
+          :readonly="isOverlay"
         />
       </div>
 
@@ -127,16 +135,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { AlertCircle, ArrowDown, ArrowUp, ExternalLink, GitMerge, Minus } from 'lucide-vue-next';
+import { AlertCircle, ArrowDown, ArrowUp, ExternalLink, Lock, Minus } from 'lucide-vue-next';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
+import ExternalKeyCopyBadge from '../../components/ExternalKeyCopyBadge.vue';
 import TodoCardMeta from './TodoCardMeta.vue';
 import TodoCardTimerButton from './TodoCardTimerButton.vue';
 import TodoCheckButton from '../../components/TodoCheckButton.vue';
+import TodoUnreadBubble from '../../components/TodoUnreadBubble.vue';
 import { useFeedbackSounds } from '../../../setting/composables/useFeedbackSounds';
 import { getPriorityMeta } from '../composables/todoHelpers';
 import {
-  getExternalKey, getExternalKeyBadgeClass, getExternalProviderName,
-  getExternalUrl, isGitLabMr, isWaitingForOthers,
+  getExternalKey, getExternalProviderName, getExternalUrl, isWaitingForOthers,
 } from '../composables/externalTodoHelpers';
 import type { TodoDto, TodoPriority } from '../../api';
 import '../../../activity/list/components/activityCardAurora.css';
@@ -146,8 +155,7 @@ const props = withDefaults(
   { isOverlay: false, draggableCursor: true }
 );
 const emit = defineEmits<{
-  (e: 'open', todo: TodoDto): void; (e: 'start-timer', todo: TodoDto): void;
-  (e: 'stop-timer', todo: TodoDto): void; (e: 'complete', todo: TodoDto): void;
+  (e: 'open' | 'start-timer' | 'stop-timer' | 'complete', todo: TodoDto): void;
 }>();
 
 const PRIORITY_ICONS: Record<TodoPriority, Component> = { low: ArrowDown, medium: Minus, high: ArrowUp, urgent: AlertCircle };
@@ -161,18 +169,13 @@ const visuallyDone = computed(() => isDone.value || completing.value);
 const externalKey = computed(() => getExternalKey(props.todo));
 const externalUrl = computed(() => getExternalUrl(props.todo));
 const externalProvider = computed(() => getExternalProviderName(props.todo));
-const isMr = computed(() => isGitLabMr(props.todo));
-const badgeClass = computed(() => getExternalKeyBadgeClass(props.todo));
 const waitingForOthers = computed(() => isWaitingForOthers(props.todo));
-
+const showHeaderRow = computed(() => Boolean(props.todo.project_name || props.todo.activity_name || priorityMeta.value || props.todo.has_unread_updates));
 const cursorClass = computed(() => {
   if (props.isOverlay) return 'cursor-grabbing';
   return props.draggableCursor ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer';
 });
-const cardStyle = computed(() => ({
-  '--activity-accent': props.todo.activity_color || 'var(--color-primary)',
-}));
-
+const cardStyle = computed(() => ({ '--activity-accent': props.todo.activity_color || 'var(--color-primary)' }));
 const cardStateClass = computed(() => {
   if (props.isOverlay) return 'border-primary ring-2 ring-primary/40 shadow-2xl';
   if (completing.value) return 'border-success/50 bg-success/5';
@@ -180,10 +183,8 @@ const cardStateClass = computed(() => {
   if (waitingForOthers.value) return 'border-dashed border-warning/45 bg-surface-variant/25 opacity-70 hover:opacity-95 hover:border-warning/70';
   return 'border-border hover:border-primary/50 hover:shadow-sm';
 });
-
 watch(isDone, (done) => { if (done) completing.value = false; });
 onBeforeUnmount(() => { if (completeTimer) clearTimeout(completeTimer); });
-
 const { playTodoComplete } = useFeedbackSounds();
 const triggerComplete = () => {
   if (isDone.value || completing.value) return;
@@ -192,5 +193,5 @@ const triggerComplete = () => {
   const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
   completeTimer = setTimeout(() => emit('complete', props.todo), delay);
 };
-const openExternal = async (url: string) => { await openUrl(url); };
+const openExternal = (url: string) => { void openUrl(url); };
 </script>

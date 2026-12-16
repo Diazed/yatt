@@ -12,3 +12,10 @@ export const asStrArr = (val: unknown): string[] =>
 
 export const toUtcNoZ = (date: Date): string =>
   date.toISOString().replace(/\.\d{3}Z$/, '')
+
+export const validateInsecureUrl = (baseUrl: unknown, allowInsecure: unknown): void => {
+  const normalized = typeof baseUrl === 'string' ? baseUrl.trim().toLowerCase() : ''
+  if (normalized.startsWith('http://') && allowInsecure !== true) {
+    throw { code: 'Unsichere http://-Verbindungen müssen explizit erlaubt werden (allowInsecure).' }
+  }
+}

@@ -15,16 +15,16 @@
       <pomodoro-status-widget :drawer-open="drawer" />
       <break-reminder-banner :drawer-open="drawer" />
       <active-note-widget :drawer-open="drawer" />
-      <away-dialog ref="awayDialog" />
-      <suspend-dialog ref="suspendDialog" />
-      <app-close-dialog ref="appCloseDialog" />
-      <meeting-trigger-popup />
-      <meeting-overtime-popup />
       <global-todo-dialogs />
       <global-search-dialog ref="globalSearchDialog" />
       <quick-create-dialog ref="quickCreateDialog" />
       <global-context-menu />
       <update-banner />
+      <away-dialog ref="awayDialog" />
+      <suspend-dialog ref="suspendDialog" />
+      <app-close-dialog ref="appCloseDialog" />
+      <meeting-trigger-popup />
+      <meeting-overtime-popup />
     </template>
   </main-layout>
 </template>
@@ -70,13 +70,16 @@ const globalSearchDialog = ref<InstanceType<typeof GlobalSearchDialog> | null>(n
 const quickCreateDialog = ref<InstanceType<typeof QuickCreateDialog> | null>(null)
 
 const idleTracker = useIdleTracker((awayMinutes, idleStart, idleEnd) => {
+  if (awayDialog.value?.isOpen || suspendDialog.value?.isOpen) {
+    return
+  }
   if (awayDialog.value) {
     awayDialog.value.open(awayMinutes, idleStart, idleEnd)
   }
 })
 
 useSuspendTracker((suspendStart, suspendEnd) => {
-  if (idleTracker.isAway.value || awayDialog.value?.isOpen) {
+  if (idleTracker.isAway.value || awayDialog.value?.isOpen || suspendDialog.value?.isOpen) {
     // Wenn der Nutzer bereits vor dem Standby abwesend war, hat der AwayTracker Vorrang.
     // Wir ignorieren den SuspendTracker hier.
     return

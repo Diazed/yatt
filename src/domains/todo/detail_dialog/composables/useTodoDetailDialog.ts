@@ -1,20 +1,20 @@
 import { ref, computed, watch, type Ref } from 'vue';
-import * as E from 'fp-ts/Either';
-import { deleteTodo, updateTodo, type TodoDto, type TodoStatus, type TodoPriority, type TodoAttachmentDto } from '../../api';
+import type { TodoDto, TodoStatus, TodoPriority, TodoAttachmentDto } from '../../api';
 import type { Project } from '../../../project/api';
 import type { Activity } from '../../../activity/api';
 import { useSettings } from '../../../setting/composables/useSettings';
-import {
-  EVENT_TIMER_UPDATED,
-  EVENT_TODOS_UPDATED,
-  dispatchAppEvents,
-  formatAppError,
-} from '../../board/composables/todoHelpers';
 import { useTodoChecklist } from './useTodoChecklist';
 import { useTodoLookups } from './useTodoLookups';
 import { useTodoAttachments } from './useTodoAttachments';
 import { useSavedFeedback } from './useSavedFeedback';
 import { applyTodoFormValues, saveTodoForm, type DetailFormRefs } from './todoFormHelpers';
+import {
+  applyQuickTodoUpdateState,
+  deleteTodoItem,
+  flushCreatedAttachments,
+  performQuickStatusChange,
+  syncDialogOnOpen,
+} from './todoDetailQuickActions';
 
 interface DetailDialogOptions {
   getModelValue: () => boolean;
@@ -51,37 +51,6 @@ const insertAttachmentMd = (desc: Ref<string>, att: TodoAttachmentDto) => {
   desc.value = desc.value.trim() ? `${desc.value.trimEnd()}\n\n${md}` : md;
 };
 
-const flushCreatedAttachments = async (
-  created: TodoDto,
-  description: Ref<string>,
-  flushFn: (id: string, desc: string) => Promise<string>
-) => {
-  const updatedDesc = await flushFn(created.id, description.value);
-  if (updatedDesc !== description.value) {
-    await updateTodo({
-      id: created.id, title: created.title, description: updatedDesc || null, statusId: created.status_id,
-      projectId: created.project_id, activityId: created.activity_id, priority: created.priority,
-      dueDate: created.due_date, estimatedSeconds: created.estimated_seconds, tagIds: created.tags.map((t) => t.id),
-    })();
-  }
-};
-
-const deleteTodoItem = async (
-  todo: TodoDto | null,
-  form: DetailFormRefs,
-  onDeleted: () => void,
-  onClose: () => void
-) => {
-  if (!todo) return;
-  form.saving.value = true;
-  const res = await deleteTodo(todo.id)();
-  form.saving.value = false;
-  if (E.isLeft(res)) { form.errorMessage.value = formatAppError(res.left); return; }
-  dispatchAppEvents([EVENT_TODOS_UPDATED, EVENT_TIMER_UPDATED]);
-  onDeleted();
-  onClose();
-};
-
 export function useTodoDetailDialog(options: DetailDialogOptions) {
   const form = createInitialFormRefs();
   const currentTodo = ref<TodoDto | null>(null);
@@ -104,21 +73,15 @@ export function useTodoDetailDialog(options: DetailDialogOptions) {
 
   watch(
     () => [options.getModelValue(), options.getTodoProp()] as const,
-    async ([isOpen]) => {
+    ([isOpen]) => {
       clearSavedFeedback();
       if (!isOpen) return;
-      const tasks: Promise<unknown>[] = [lookups.ensureLookupsLoaded()];
-      if (!options.getTodoProp() && !options.getDefaultStatusId() && Object.keys(settings.value).length === 0) {
-        tasks.push(loadSettings());
-      }
-      await Promise.all(tasks);
-      const todo = options.getTodoProp();
-      currentTodo.value = todo;
-      isEditing.value = todo === null ? true : Boolean(options.getInitialEditMode?.());
-      resetFormToTodo(todo);
-      checklist.resetChecklist(todo);
-      if (todo) void attachmentsState.loadAttachments(todo.id);
-      else attachmentsState.resetAttachments();
+      void syncDialogOnOpen({
+        options, currentTodo, isEditing, settings,
+        ensureLookupsLoaded: lookups.ensureLookupsLoaded, loadSettings,
+        resetFormToTodo, resetChecklist: checklist.resetChecklist,
+        loadAttachments: attachmentsState.loadAttachments, resetAttachments: attachmentsState.resetAttachments,
+      });
     },
     { immediate: true }
   );
@@ -150,6 +113,13 @@ export function useTodoDetailDialog(options: DetailDialogOptions) {
     });
   };
 
+  const quickChangeStatus = (targetStatusId: string) => performQuickStatusChange({
+    targetStatusId, currentTodo, form, statuses: lookups.availableStatuses.value, onSaved: options.onSaved,
+  });
+
+  const applyQuickTodoUpdate = (updated: TodoDto) =>
+    applyQuickTodoUpdateState({ updated, currentTodo, form, onSaved: options.onSaved });
+
   const handleDelete = () => deleteTodoItem(currentTodo.value, form, options.onDeleted, options.onClose);
 
   return {
@@ -157,6 +127,6 @@ export function useTodoDetailDialog(options: DetailDialogOptions) {
     availableProjects: lookups.availableProjects, availableStatuses: lookups.availableStatuses,
     filteredActivities: lookups.filteredActivities, isEditMode, isEditing,
     enterEditMode, cancelEditMode, insertAttachmentIntoDescription, uploadFiles,
-    handleSave, handleDelete,
+    quickChangeStatus, applyQuickTodoUpdate, handleSave, handleDelete,
   };
 }

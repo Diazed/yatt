@@ -9,32 +9,17 @@
         class="fixed left-1/2 top-1/2 z-50 w-[94vw] max-w-4xl max-h-[86vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden flex flex-col focus:outline-none"
         @keydown.ctrl.enter.prevent="isEditing && handleSave()"
       >
-        <div class="px-5 py-3 border-b border-border/80 flex items-center justify-between gap-3 shrink-0 bg-surface-variant/20">
-          <div class="flex items-center gap-2 min-w-0">
-            <DialogTitle class="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              {{ isEditMode ? 'Todo' : 'Neues Todo' }}
-            </DialogTitle>
-            <span
-              v-if="currentTodo && getExternalKey(currentTodo)"
-              class="font-mono text-xs text-text-muted"
-            >· {{ getExternalKey(currentTodo) }}</span>
-          </div>
-          <DialogClose as-child>
-            <button
-              type="button"
-              class="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition cursor-pointer"
-              aria-label="Schließen"
-            >
-              <X class="w-4 h-4" />
-            </button>
-          </DialogClose>
-        </div>
+        <TodoDetailHeader
+          :is-edit-mode="isEditMode"
+          :current-todo="currentTodo"
+        />
 
         <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
           <div class="flex-1 p-6 md:overflow-y-auto space-y-4 min-w-0">
             <TodoGitLabInfoBanner
               v-if="currentTodo && isExternalTodo(currentTodo)"
               :todo="currentTodo"
+              @todo-updated="applyQuickTodoUpdate"
             />
 
             <h2
@@ -83,6 +68,7 @@
               @insert-into-description="insertAttachmentIntoDescription"
             />
             <CollapsibleSection
+              v-if="isEditing || displayedChecklist.length > 0"
               v-model="checklistExpanded"
               title="Checkliste"
               :badge="displayedChecklist.length > 0 ? `${checkedCount}/${displayedChecklist.length}` : undefined"
@@ -109,6 +95,7 @@
             <TodoExternalCommentsSection
               v-if="modelValue && currentTodo && isExternalTodo(currentTodo)"
               :todo="currentTodo"
+              :resolve-image-url="resolveGitLabImageUrl"
             />
           </div>
 
@@ -125,6 +112,8 @@
             :available-statuses="availableStatuses"
             :available-projects="availableProjects"
             :filtered-activities="filteredActivities"
+            @change-status="quickChangeStatus"
+            @todo-updated="applyQuickTodoUpdate"
           />
         </div>
 
@@ -148,13 +137,13 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
-import { X } from 'lucide-vue-next';
+import { DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui';
 import ConfirmDialog from '../../../../core/components/ConfirmDialog.vue';
 import CollapsibleSection from '../../../../shared/ui/CollapsibleSection.vue';
 import MarkdownEditor from '../../../../shared/ui/MarkdownEditor.vue';
 import MarkdownPreview from '../../../../shared/ui/MarkdownPreview.vue';
 import TodoAttachmentsSection from './TodoAttachmentsSection.vue';
+import TodoDetailHeader from './TodoDetailHeader.vue';
 import TodoDetailSidebar from './TodoDetailSidebar.vue';
 import TodoDetailFooter from './TodoDetailFooter.vue';
 import TodoGitLabInfoBanner from './TodoGitLabInfoBanner.vue';
@@ -163,7 +152,8 @@ import TodoChecklistEditor from './TodoChecklistEditor.vue';
 import type { TodoDto, TodoStatus } from '../../api';
 import type { Project } from '../../../project/api';
 import type { Activity } from '../../../activity/api';
-import { getExternalKey, isExternalTodo } from '../../board/composables/externalTodoHelpers';
+import { isExternalTodo } from '../../board/composables/externalTodoHelpers';
+import { useGitLabImages } from '../composables/useGitLabImages';
 import { useTodoDetailDialog } from '../composables/useTodoDetailDialog';
 
 const props = defineProps<{
@@ -191,7 +181,8 @@ const {
   newChecklistTitle, displayedChecklist, currentTodo, savedFeedback, availableProjects, availableStatuses,
   filteredActivities, isEditMode, isEditing, saving, checklistBusy, errorMessage,
   attachments, dataUrlCache, uploading, uploadImageFile, uploadFiles, removeAttachment,
-  resolveImageUrl, insertAttachmentIntoDescription, enterEditMode, cancelEditMode,
+  resolveImageUrl: resolveAttachmentUrl, insertAttachmentIntoDescription, enterEditMode, cancelEditMode,
+  quickChangeStatus, applyQuickTodoUpdate,
   handleAddChecklistItem, handleToggleChecklistItem, handleDeleteChecklistItem, handleSave, handleDelete,
 } = useTodoDetailDialog({
   getModelValue: () => props.modelValue, getTodoProp: () => props.todo,
@@ -201,6 +192,10 @@ const {
   getStatusesProp: () => props.statuses, onSaved: () => emit('saved'),
   onDeleted: () => emit('deleted'), onClose: () => emit('update:modelValue', false),
 });
+
+const { resolveGitLabImageUrl } = useGitLabImages(() => currentTodo.value);
+const resolveImageUrl = (src: string): string | null =>
+  src.startsWith('yatt-attachment://') ? resolveAttachmentUrl(src) : resolveGitLabImageUrl(src);
 
 const checkedCount = computed(() => displayedChecklist.value.filter((i) => i.is_checked).length);
 const confirmDelete = async () => {

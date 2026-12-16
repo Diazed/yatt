@@ -1,14 +1,24 @@
 import type { MockHandler, MockState } from './types'
-import { asOptStr, asStr, genId } from './helpers'
+import { asOptStr, asStr, genId, validateInsecureUrl } from './helpers'
+import {
+  applyExternalLabels,
+  applyJiraTransition,
+  getExternalLabelOptions,
+  getJiraTransitions,
+} from './handlersJiraExternal'
 
 const createJiraConnectionHandlers = (state: MockState): Record<string, MockHandler> => ({
   get_jira_connections: () => [...state.jiraConnections],
-  test_jira_connection: (args) => ({
-    account_id: 'acc-mock-1',
-    display_name: 'Maik (Dev Mock)',
-    email: asOptStr(args.email),
-  }),
+  test_jira_connection: (args) => {
+    validateInsecureUrl(args.baseUrl, args.allowInsecure)
+    return {
+      account_id: 'acc-mock-1',
+      display_name: 'Maik (Dev Mock)',
+      email: asOptStr(args.email),
+    }
+  },
   create_jira_connection: (args) => {
+    validateInsecureUrl(args.baseUrl, args.allowInsecure)
     const conn = {
       id: genId('jconn'),
       name: asStr(args.name),
@@ -18,13 +28,24 @@ const createJiraConnectionHandlers = (state: MockState): Record<string, MockHand
       account_id: 'acc-mock-1',
       display_name: 'Maik (Dev Mock)',
       has_token: true,
+      allow_insecure: args.allowInsecure === true,
       created_at: new Date().toISOString(),
     }
     state.jiraConnections.push(conn)
     return conn
   },
-  update_jira_connection: (args) =>
-    state.jiraConnections.find((c) => c.id === args.id) ?? state.jiraConnections[0],
+  update_jira_connection: (args) => {
+    validateInsecureUrl(args.baseUrl, args.allowInsecure)
+    const conn = state.jiraConnections.find((c) => c.id === args.id) ?? state.jiraConnections[0]
+    if (conn) {
+      conn.name = asStr(args.name, conn.name)
+      conn.base_url = asStr(args.baseUrl, conn.base_url)
+      conn.auth_type = (args.authType === 'server_pat' ? 'server_pat' : 'cloud') as 'cloud' | 'server_pat'
+      conn.email = asOptStr(args.email)
+      conn.allow_insecure = args.allowInsecure === true
+    }
+    return conn
+  },
   delete_jira_connection: (args) => {
     state.jiraConnections = state.jiraConnections.filter((c) => c.id !== args.id)
   },
@@ -110,8 +131,19 @@ const createExternalTodoHandlers = (state: MockState): Record<string, MockHandle
     }
     return todo
   },
-  get_external_comments: () => [],
+  get_external_comments: (args) => {
+    const todo = state.todos.find((t) => t.id === args.todoId)
+    if (todo?.has_unread_updates || todo?.unread_reason) {
+      todo.has_unread_updates = false
+      todo.unread_reason = null
+    }
+    return [...(state.externalComments[String(args.todoId)] ?? [])]
+  },
   add_external_comment: () => undefined,
+  get_todo_external_label_options: (args) => getExternalLabelOptions(state, args.todoId),
+  update_todo_external_labels: (args) => applyExternalLabels(state, args),
+  get_jira_todo_transitions: (args) => getJiraTransitions(state, args.todoId),
+  transition_jira_todo: (args) => applyJiraTransition(state, args),
 })
 
 export const createJiraHandlers = (state: MockState): Record<string, MockHandler> => ({

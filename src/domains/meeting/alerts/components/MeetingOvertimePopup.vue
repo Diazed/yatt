@@ -4,6 +4,7 @@
     max-width="md"
     title="Meeting beendet?"
     persistent
+    priority="urgent"
     @update:open="isOpen = $event"
   >
     <template #header-prefix>

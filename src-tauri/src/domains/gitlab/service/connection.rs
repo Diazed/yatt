@@ -17,6 +17,7 @@ fn to_connection_dto(connection: GitLabConnection) -> GitLabConnectionDto {
         gitlab_user_id: connection.gitlab_user_id,
         has_token,
         created_at: connection.created_at,
+        allow_insecure: connection.allow_insecure,
     }
 }
 
@@ -29,8 +30,9 @@ pub fn get_gitlab_connections() -> Result<Vec<GitLabConnectionDto>, AppError> {
 pub async fn test_gitlab_connection(
     base_url: String,
     token: String,
+    allow_insecure: bool,
 ) -> Result<GitLabUserTestDto, AppError> {
-    let api_user = client::verify_user(&base_url, &token).await?;
+    let api_user = client::verify_user(&base_url, &token, allow_insecure).await?;
     Ok(GitLabUserTestDto {
         gitlab_user_id: api_user.id,
         username: api_user.username,
@@ -42,6 +44,7 @@ pub async fn create_gitlab_connection(
     name: String,
     base_url: String,
     token: String,
+    allow_insecure: bool,
 ) -> Result<GitLabConnectionDto, AppError> {
     let trimmed_name = name.trim();
     if trimmed_name.is_empty() {
@@ -52,7 +55,7 @@ pub async fn create_gitlab_connection(
 
     let normalized_url = client::normalize_base_url(&base_url)?;
     let trimmed_token = token.trim();
-    let api_user = client::verify_user(&normalized_url, trimmed_token).await?;
+    let api_user = client::verify_user(&normalized_url, trimmed_token, allow_insecure).await?;
 
     let id = Uuid::new_v4().to_string();
     keyring_store::save_token(&id, trimmed_token)?;
@@ -65,6 +68,7 @@ pub async fn create_gitlab_connection(
         username: Some(api_user.username),
         gitlab_user_id: Some(api_user.id),
         created_at,
+        allow_insecure,
     };
 
     let mut conn = db::establish_connection();
@@ -77,6 +81,7 @@ pub async fn create_gitlab_connection(
             gitlab_user_id: saved.gitlab_user_id,
             has_token: true,
             created_at: saved.created_at,
+            allow_insecure: saved.allow_insecure,
         }),
         Err(err) => {
             let _ = keyring_store::delete_token(&id);
@@ -90,6 +95,7 @@ pub async fn update_gitlab_connection(
     name: String,
     base_url: String,
     token: Option<String>,
+    allow_insecure: bool,
 ) -> Result<GitLabConnectionDto, AppError> {
     let trimmed_name = name.trim();
     if trimmed_name.is_empty() {
@@ -106,12 +112,12 @@ pub async fn update_gitlab_connection(
 
     let new_token = token.as_deref().map(str::trim).filter(|s| !s.is_empty());
     let api_user = if let Some(tok) = new_token {
-        let user = client::verify_user(&normalized_url, tok).await?;
+        let user = client::verify_user(&normalized_url, tok, allow_insecure).await?;
         keyring_store::save_token(&id, tok)?;
         user
     } else {
         let existing_tok = keyring_store::get_token(&id)?;
-        client::verify_user(&normalized_url, &existing_tok).await?
+        client::verify_user(&normalized_url, &existing_tok, allow_insecure).await?
     };
 
     let mut conn = db::establish_connection();
@@ -122,6 +128,7 @@ pub async fn update_gitlab_connection(
         &normalized_url,
         Some(&api_user.username),
         Some(api_user.id),
+        allow_insecure,
     )?;
 
     Ok(to_connection_dto(updated))
@@ -143,5 +150,11 @@ pub async fn search_gitlab_remote_projects(
         repository::get_connection_by_id(&mut conn, &connection_id)?
     };
     let token = keyring_store::get_token(&connection.id)?;
-    client::search_member_projects(&connection.base_url, &token, search.as_deref()).await
+    client::search_member_projects(
+        &connection.base_url,
+        &token,
+        connection.allow_insecure,
+        search.as_deref(),
+    )
+    .await
 }

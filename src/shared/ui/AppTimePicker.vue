@@ -63,7 +63,7 @@
         <PopoverContent
           align="start"
           :side-offset="6"
-          :class="['z-[60] rounded-xl border border-border bg-surface p-2.5 text-text-main shadow-2xl outline-none space-y-2', granularity === 'second' ? 'w-72' : 'w-56']"
+          :class="[portalZClass, 'rounded-xl border border-border bg-surface p-2.5 text-text-main shadow-2xl outline-none space-y-2', granularity === 'second' ? 'w-72' : 'w-56']"
         >
           <div :class="['grid gap-2', granularity === 'second' ? 'grid-cols-3' : 'grid-cols-2']">
             <div
@@ -113,6 +113,9 @@ import { computed, ref } from 'vue';
 import { Time } from '@internationalized/date';
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger, TimeFieldInput, TimeFieldRoot, type TimeValue } from 'reka-ui';
 import { Clock } from 'lucide-vue-next';
+import { usePortalLayerZClass } from './dialogLayerContext';
+
+const portalZClass = usePortalLayerZClass('z-[60]');
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const STEP_5 = Array.from({ length: 12 }, (_, i) => i * 5);

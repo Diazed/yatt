@@ -1,4 +1,5 @@
 use serde_json::json;
+use super::http::validate_url_security;
 use super::{build_open_issues_jql, extract_jira_description, normalize_base_url};
 
 #[test]
@@ -52,4 +53,12 @@ fn builds_jql_for_combined_scopes_and_custom_filter() {
 
     let all_jql = build_open_issues_jql("YATT", "all", None);
     assert_eq!(all_jql, "project = \"YATT\" AND statusCategory != Done");
+}
+
+#[test]
+fn validate_url_security_enforces_https_unless_allow_insecure() {
+    assert!(validate_url_security("https://acme.atlassian.net", false).is_ok());
+    assert!(validate_url_security("https://acme.atlassian.net", true).is_ok());
+    assert!(validate_url_security("http://jira.internal:8080", false).is_err());
+    assert!(validate_url_security("http://jira.internal:8080", true).is_ok());
 }

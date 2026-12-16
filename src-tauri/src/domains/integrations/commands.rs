@@ -2,7 +2,9 @@ use crate::domains::gitlab::models::SyncResultDto;
 use crate::domains::todo::models::TodoDto;
 use crate::error::AppError;
 
-use super::service::{self, ExternalCommentDto, ExternalMappingOptionsDto};
+use super::service::{
+    self, ExternalCommentDto, ExternalCommitDto, ExternalMappingOptionsDto, JiraTransitionDto,
+};
 
 #[tauri::command]
 pub async fn get_external_mapping_options() -> Result<ExternalMappingOptionsDto, AppError> {
@@ -90,4 +92,42 @@ pub async fn add_external_comment(
     internal: Option<bool>,
 ) -> Result<(), AppError> {
     service::add_external_comment(&todo_id, &comment, internal.unwrap_or(false)).await
+}
+
+#[tauri::command]
+pub async fn get_external_commits(todo_id: String) -> Result<Vec<ExternalCommitDto>, AppError> {
+    service::get_external_commits(&todo_id).await
+}
+
+#[tauri::command]
+pub async fn fetch_gitlab_image(todo_id: String, image_url: String) -> Result<String, AppError> {
+    service::fetch_gitlab_image(&todo_id, &image_url).await
+}
+
+#[tauri::command]
+pub async fn get_todo_external_label_options(todo_id: String) -> Result<Vec<String>, AppError> {
+    service::get_todo_external_label_options(&todo_id).await
+}
+
+#[tauri::command]
+pub async fn update_todo_external_labels(
+    todo_id: String,
+    labels: Vec<String>,
+) -> Result<TodoDto, AppError> {
+    service::update_todo_external_labels(&todo_id, labels).await
+}
+
+#[tauri::command]
+pub async fn get_jira_todo_transitions(
+    todo_id: String,
+) -> Result<Vec<JiraTransitionDto>, AppError> {
+    service::get_jira_todo_transitions(&todo_id).await
+}
+
+#[tauri::command]
+pub async fn transition_jira_todo(
+    todo_id: String,
+    transition_id: String,
+) -> Result<TodoDto, AppError> {
+    service::transition_jira_todo(&todo_id, &transition_id).await
 }

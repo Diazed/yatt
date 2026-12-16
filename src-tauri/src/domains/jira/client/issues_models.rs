@@ -22,6 +22,15 @@ struct JiraRawFields {
     timeoriginalestimate: Option<i32>,
     timespent: Option<i32>,
     priority: Option<JiraRawPriority>,
+    updated: Option<String>,
+    comment: Option<JiraRawCommentContainer>,
+}
+
+#[derive(Debug, Deserialize)]
+struct JiraRawCommentContainer {
+    total: Option<i32>,
+    #[serde(default)]
+    comments: Vec<Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -52,6 +61,13 @@ pub(super) fn normalize_raw_issue(
             .map(str::to_string)
     });
 
+    let comment_count = raw
+        .fields
+        .comment
+        .as_ref()
+        .map(|c| c.total.unwrap_or(c.comments.len() as i32).max(0))
+        .unwrap_or(0);
+
     NormalizedJiraIssue {
         id: raw.id,
         web_url: format!("{}/browse/{}", normalized_base_url, raw.key),
@@ -67,5 +83,7 @@ pub(super) fn normalize_raw_issue(
         priority: map_jira_priority(raw.fields.priority.as_ref().and_then(|p| p.name.as_deref())),
         assignee_id,
         assignee_name,
+        updated_at: raw.fields.updated,
+        comment_count,
     }
 }

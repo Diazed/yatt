@@ -7,10 +7,10 @@ import {
   getPaginationRowModel,
   type ColumnDef,
   type SortingState,
-  type VisibilityState,
   type PaginationState,
   type FilterFn,
 } from '@tanstack/vue-table';
+import { useDataTableColumns } from './useDataTableColumns';
 
 export interface DataTableHeader {
   title: string;
@@ -18,6 +18,7 @@ export interface DataTableHeader {
   sortKey?: string;
   sortable?: boolean;
   width?: string;
+  defaultHidden?: boolean;
 }
 
 interface UseDataTableOptions<T extends Record<string, unknown>> {
@@ -26,6 +27,7 @@ interface UseDataTableOptions<T extends Record<string, unknown>> {
   globalFilter: Ref<string>;
   filterFn?: Ref<((item: T, query: string) => boolean) | undefined>;
   hideActions?: Ref<boolean>;
+  storageKey?: Ref<string | undefined>;
   defaultPageSize?: number;
 }
 
@@ -77,50 +79,29 @@ export function getColumnWidth(meta: unknown): string | undefined {
   return undefined;
 }
 
-export function useDataTable<T extends Record<string, unknown>>(
-  options: UseDataTableOptions<T>
-) {
+export function useDataTable<T extends Record<string, unknown>>(options: UseDataTableOptions<T>) {
   const sorting = ref<SortingState>([]);
-  const columnVisibility = ref<VisibilityState>({});
-  const pagination = ref<PaginationState>({
-    pageIndex: 0,
-    pageSize: options.defaultPageSize ?? 15,
-  });
-
-  const columns = computed(() =>
-    buildColumns<T>(options.headers.value, Boolean(options.hideActions?.value))
-  );
+  const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: options.defaultPageSize ?? 15 });
+  const { columnVisibility, columnOrder, moveColumn: moveColumnOrder, resetColumns, isColumnCustomized } =
+    useDataTableColumns({ headers: options.headers, hideActions: options.hideActions, storageKey: options.storageKey });
+  const columns = computed(() => buildColumns<T>(options.headers.value, Boolean(options.hideActions?.value)));
 
   const table = useVueTable<T>({
-    get data() {
-      return options.items.value;
-    },
-    get columns() {
-      return columns.value;
-    },
+    get data() { return options.items.value; },
+    get columns() { return columns.value; },
     state: {
-      get sorting() {
-        return sorting.value;
-      },
-      get globalFilter() {
-        return options.globalFilter.value;
-      },
-      get columnVisibility() {
-        return columnVisibility.value;
-      },
-      get pagination() {
-        return pagination.value;
-      },
+      get sorting() { return sorting.value; },
+      get globalFilter() { return options.globalFilter.value; },
+      get columnVisibility() { return columnVisibility.value; },
+      get columnOrder() { return columnOrder.value; },
+      get pagination() { return pagination.value; },
     },
-    onSortingChange: (u) => {
-      sorting.value = typeof u === 'function' ? u(sorting.value) : u;
-    },
-    onColumnVisibilityChange: (u) => {
-      columnVisibility.value = typeof u === 'function' ? u(columnVisibility.value) : u;
-    },
-    onPaginationChange: (u) => {
-      pagination.value = typeof u === 'function' ? u(pagination.value) : u;
-    },
+    onSortingChange: (u) => { sorting.value = typeof u === 'function' ? u(sorting.value) : u; },
+    onColumnVisibilityChange: (u) => { columnVisibility.value = typeof u === 'function' ? u(columnVisibility.value) : u; },
+    onColumnOrderChange: (u) => { columnOrder.value = typeof u === 'function' ? u(columnOrder.value) : u; },
+    onPaginationChange: (u) => { pagination.value = typeof u === 'function' ? u(pagination.value) : u; },
+    enableMultiSort: true,
+    isMultiSortEvent: () => true,
     globalFilterFn: createGlobalFilter(options.filterFn),
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -128,18 +109,12 @@ export function useDataTable<T extends Record<string, unknown>>(
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const hideableColumns = computed(() =>
-    table.getAllLeafColumns().filter((col) => col.getCanHide())
-  );
-
-  const getProcessedRows = (): T[] =>
-    table.getSortedRowModel().rows.map((r) => r.original);
-
+  const hideableColumns = computed(() => table.getAllLeafColumns().filter((col) => col.getCanHide()));
+  const moveColumn = (id: string, direction: -1 | 1): void =>
+    moveColumnOrder(id, direction, hideableColumns.value.map((c) => c.id));
+  const getProcessedRows = (): T[] => table.getSortedRowModel().rows.map((r) => r.original);
   const getVisibleColumnKeys = (): string[] =>
-    table
-      .getVisibleLeafColumns()
-      .map((c) => c.id)
-      .filter((id) => id !== 'actions' && id !== 'custom_actions');
+    table.getVisibleLeafColumns().map((c) => c.id).filter((id) => id !== 'actions' && id !== 'custom_actions');
 
-  return { table, hideableColumns, getProcessedRows, getVisibleColumnKeys };
+  return { table, hideableColumns, moveColumn, resetColumns, isColumnCustomized, getProcessedRows, getVisibleColumnKeys };
 }

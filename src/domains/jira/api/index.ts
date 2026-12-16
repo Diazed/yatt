@@ -13,6 +13,7 @@ export interface JiraConnectionDto {
   account_id: string | null
   display_name: string | null
   has_token: boolean
+  allow_insecure: boolean
   created_at: string
 }
 
@@ -53,6 +54,7 @@ export const testJiraConnection = (payload: {
   authType: JiraAuthType
   email: string | null
   token: string
+  allowInsecure?: boolean
 }): TE.TaskEither<AppError, JiraUserTestDto> =>
   invokeTask<JiraUserTestDto>('test_jira_connection', payload)
 
@@ -62,6 +64,7 @@ export const createJiraConnection = (payload: {
   authType: JiraAuthType
   email: string | null
   token: string
+  allowInsecure?: boolean
 }): TE.TaskEither<AppError, JiraConnectionDto> =>
   invokeTask<JiraConnectionDto>('create_jira_connection', payload)
 
@@ -72,6 +75,7 @@ export const updateJiraConnection = (payload: {
   authType: JiraAuthType
   email: string | null
   token: string | null
+  allowInsecure?: boolean
 }): TE.TaskEither<AppError, JiraConnectionDto> =>
   invokeTask<JiraConnectionDto>('update_jira_connection', payload)
 

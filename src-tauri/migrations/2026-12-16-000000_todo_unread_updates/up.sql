@@ -1,0 +1,4 @@
+ALTER TABLE todos ADD COLUMN external_updated_at TEXT NULL;
+ALTER TABLE todos ADD COLUMN external_comment_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE todos ADD COLUMN has_unread_updates BOOLEAN NOT NULL DEFAULT 0;
+ALTER TABLE todos ADD COLUMN unread_reason TEXT NULL;

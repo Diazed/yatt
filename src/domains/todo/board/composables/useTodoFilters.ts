@@ -17,20 +17,23 @@ const matchesPriorityFilter = (todo: TodoDto, priorityFilter: TodoPriorityFilter
 
 const matchesSearchQuery = (todo: TodoDto, q: string): boolean => {
   if (!q) return true;
-  const iidMatch = todo.gitlab_iid !== null && `#${todo.gitlab_iid}`.includes(q);
-  const titleMatch = todo.title.toLowerCase().includes(q);
-  const projectMatch = (todo.project_name ?? '').toLowerCase().includes(q);
-  const activityMatch = (todo.activity_name ?? '').toLowerCase().includes(q);
-  const labelMatch = todo.gitlab_labels.some((l) => l.toLowerCase().includes(q));
-  const tagMatch = todo.tags.some((t) => t.name.toLowerCase().includes(q));
-  return iidMatch || titleMatch || projectMatch || activityMatch || labelMatch || tagMatch;
+  const haystacks = [
+    todo.gitlab_iid !== null ? `#${todo.gitlab_iid}` : '',
+    todo.jira_issue_key ?? '',
+    todo.title,
+    todo.project_name ?? '',
+    todo.activity_name ?? '',
+    ...todo.gitlab_labels,
+    ...todo.jira_labels,
+    ...todo.tags.map((t) => t.name),
+  ];
+  return haystacks.some((value) => value.toLowerCase().includes(q));
 };
 
 export function useTodoFilters(todos: Ref<TodoDto[]>) {
   const searchQuery = ref('');
   const projectFilter = ref<string>('all');
   const priorityFilter = ref<TodoPriorityFilter>('all');
-  const showDone = ref(true);
 
   const filteredTodos = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
@@ -46,7 +49,6 @@ export function useTodoFilters(todos: Ref<TodoDto[]>) {
     searchQuery,
     projectFilter,
     priorityFilter,
-    showDone,
     filteredTodos,
   };
 }

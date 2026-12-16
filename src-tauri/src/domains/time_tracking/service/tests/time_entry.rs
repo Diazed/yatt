@@ -417,3 +417,89 @@ fn update_pause_on_conn_preserves_start_time_toggles_coffee_break_and_validates_
     .unwrap_err();
     assert_eq!(err.code, "ERR_VALIDATION_FAILED");
 }
+
+#[test]
+fn paid_pause_over_15_minutes_is_allowed_and_counts_as_work() {
+    let mut conn = setup_in_memory_db();
+    let now = current_time();
+    super::seed_project_activities_and_tags(&mut conn);
+
+    diesel::insert_into(todos::table)
+        .values((
+            todos::id.eq("todo-paid-pause"),
+            todos::project_id.eq(Some("p1")),
+            todos::activity_id.eq(Some("a1")),
+            todos::status_id.eq("status-in-progress"),
+            todos::title.eq("Paid pause over 15 minutes"),
+            todos::created_at.eq(now),
+            todos::updated_at.eq(now),
+        ))
+        .execute(&mut conn)
+        .unwrap();
+
+    let entry = crate::domains::time_tracking::service::create_manual_time_entry_on_conn(
+        &mut conn,
+        "a1".to_string(),
+        "2026-12-07T08:00:00".to_string(),
+        Some("2026-12-07T10:00:00".to_string()),
+        None,
+        Some("todo-paid-pause".to_string()),
+        None,
+        None,
+    )
+    .unwrap();
+
+    // 1. 25-minute (1500s) paid pause via create_pause_on_conn deducts 0 seconds
+    let pause_25m = crate::domains::time_tracking::service::create_pause_on_conn(
+        &mut conn,
+        entry.id.clone(),
+        "2026-12-07T08:15:00".to_string(),
+        Some("2026-12-07T08:40:00".to_string()),
+        Some(true),
+    )
+    .unwrap();
+    assert!(pause_25m.counts_as_work);
+    assert_eq!(
+        (pause_25m.end_time.unwrap() - pause_25m.start_time).num_seconds(),
+        1500
+    );
+
+    let map_with_25m_paid =
+        calculate_tracked_seconds_for_todos(&mut conn, &["todo-paid-pause".to_string()]).unwrap();
+    assert_eq!(map_with_25m_paid.get("todo-paid-pause"), Some(&7200));
+
+    // 2. Existing 30-minute (1800s) unpaid pause upgraded to paid via update_pause_on_conn
+    let unpaid_30m = crate::domains::time_tracking::service::create_pause_on_conn(
+        &mut conn,
+        entry.id.clone(),
+        "2026-12-07T09:00:00".to_string(),
+        Some("2026-12-07T09:30:00".to_string()),
+        Some(false),
+    )
+    .unwrap();
+    assert!(!unpaid_30m.counts_as_work);
+    assert_eq!(
+        (unpaid_30m.end_time.unwrap() - unpaid_30m.start_time).num_seconds(),
+        1800
+    );
+
+    let map_with_unpaid =
+        calculate_tracked_seconds_for_todos(&mut conn, &["todo-paid-pause".to_string()]).unwrap();
+    assert_eq!(map_with_unpaid.get("todo-paid-pause"), Some(&5400));
+
+    let upgraded = crate::domains::time_tracking::service::update_pause_on_conn(
+        &mut conn,
+        &unpaid_30m.id,
+        "2026-12-07T09:00:00".to_string(),
+        Some("2026-12-07T09:30:00".to_string()),
+        Some(true),
+    )
+    .unwrap();
+    assert_eq!(upgraded.start_time, unpaid_30m.start_time);
+    assert_eq!(upgraded.end_time, unpaid_30m.end_time);
+    assert!(upgraded.counts_as_work);
+
+    let map_after_upgrade =
+        calculate_tracked_seconds_for_todos(&mut conn, &["todo-paid-pause".to_string()]).unwrap();
+    assert_eq!(map_after_upgrade.get("todo-paid-pause"), Some(&7200));
+}

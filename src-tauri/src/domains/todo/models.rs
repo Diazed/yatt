@@ -186,6 +186,11 @@ pub struct Todo {
     pub external_assignee_name: Option<String>,
     pub estimated_seconds: Option<i32>,
     pub external_logged_seconds: i32,
+    pub external_updated_at: Option<String>,
+    pub external_comment_count: i32,
+    pub has_unread_updates: bool,
+    pub unread_reason: Option<String>,
+    pub gitlab_confidential: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Queryable, Selectable, Insertable)]
@@ -268,6 +273,7 @@ pub struct TodoDto {
     pub gitlab_state: Option<String>,
     pub gitlab_labels: Vec<String>,
     pub gitlab_item_type: Option<String>,
+    pub gitlab_confidential: bool,
     pub jira_project_id: Option<String>,
     pub jira_project_key: Option<String>,
     pub jira_issue_id: Option<String>,
@@ -284,6 +290,10 @@ pub struct TodoDto {
     pub tracked_seconds: i64,
     pub estimated_seconds: Option<i32>,
     pub external_logged_seconds: i32,
+    pub external_updated_at: Option<String>,
+    pub external_comment_count: i32,
+    pub has_unread_updates: bool,
+    pub unread_reason: Option<String>,
     pub is_timer_running: bool,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,

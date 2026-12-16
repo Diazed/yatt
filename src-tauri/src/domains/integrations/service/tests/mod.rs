@@ -3,6 +3,7 @@ use diesel::prelude::*;
 use crate::domains::jira::models::{JiraApiStatus, JiraApiStatusCategory, JiraApiTransition};
 use crate::domains::setting::repository as setting_repo;
 use crate::domains::todo::models::Todo;
+use super::gitlab_media::resolve_gitlab_image_urls;
 use super::mapping_options::{push_unique_ci, sorted_ci_values};
 use super::status_sync::{compute_gitlab_status_label_diff, select_jira_transition};
 use super::worklog::compute_effective_worklog_seconds;
@@ -48,6 +49,11 @@ fn make_base_todo() -> Todo {
         local_completed_while_gitlab_open: false,
         estimated_seconds: None,
         external_logged_seconds: 0,
+        external_updated_at: None,
+        external_comment_count: 0,
+        has_unread_updates: false,
+        unread_reason: None,
+        gitlab_confidential: false,
         created_at: now,
         updated_at: now,
     }
@@ -186,4 +192,85 @@ fn select_jira_transition_matches_explicit_status_transition_name_and_done_fallb
 
     let unmatched = select_jira_transition(&transitions, &["NonExistent".to_string()], false);
     assert!(unmatched.is_none());
+}
+
+#[test]
+fn resolve_gitlab_image_urls_resolves_relative_and_never_leaks_token_to_third_party() {
+    let rel_candidates = resolve_gitlab_image_urls(
+        "https://gitlab.example.com",
+        "team/portal",
+        42,
+        "/uploads/abc123def/screenshot.png",
+    )
+    .unwrap();
+    assert!(rel_candidates.iter().all(|c| c.attach_token));
+    assert_eq!(
+        rel_candidates[0].url,
+        "https://gitlab.example.com/api/v4/projects/42/uploads/abc123def/screenshot.png"
+    );
+    assert!(rel_candidates
+        .iter()
+        .any(|c| c.url == "https://gitlab.example.com/-/project/42/uploads/abc123def/screenshot.png"));
+    assert!(rel_candidates
+        .iter()
+        .any(|c| c.url == "https://gitlab.example.com/team/portal/uploads/abc123def/screenshot.png"));
+
+    let subpath_candidates = resolve_gitlab_image_urls(
+        "https://company.internal/gitlab",
+        "team/portal",
+        99,
+        "uploads/deadbeef/diagram.svg",
+    )
+    .unwrap();
+    assert!(subpath_candidates.iter().all(|c| c.attach_token));
+    assert_eq!(
+        subpath_candidates[0].url,
+        "https://company.internal/gitlab/api/v4/projects/99/uploads/deadbeef/diagram.svg"
+    );
+
+    let same_origin_full = resolve_gitlab_image_urls(
+        "https://gitlab.example.com",
+        "team/portal",
+        42,
+        "https://gitlab.example.com/team/portal/uploads/112233/logo.png",
+    )
+    .unwrap();
+    assert!(same_origin_full.iter().all(|c| c.attach_token));
+    assert_eq!(
+        same_origin_full[0].url,
+        "https://gitlab.example.com/api/v4/projects/42/uploads/112233/logo.png"
+    );
+
+    // Third-party host must NEVER receive PRIVATE-TOKEN
+    let third_party = resolve_gitlab_image_urls(
+        "https://gitlab.example.com",
+        "team/portal",
+        42,
+        "https://cdn.third-party.example/img.png",
+    )
+    .unwrap();
+    assert_eq!(third_party.len(), 1);
+    assert_eq!(third_party[0].url, "https://cdn.third-party.example/img.png");
+    assert!(!third_party[0].attach_token);
+
+    // Protocol-relative third-party URL must also NEVER receive PRIVATE-TOKEN
+    let proto_rel = resolve_gitlab_image_urls(
+        "https://gitlab.example.com",
+        "team/portal",
+        42,
+        "//evil.example.com/steal.png",
+    )
+    .unwrap();
+    assert_eq!(proto_rel.len(), 1);
+    assert_eq!(proto_rel[0].url, "https://evil.example.com/steal.png");
+    assert!(!proto_rel[0].attach_token);
+
+    assert!(resolve_gitlab_image_urls("https://gitlab.example.com", "team/portal", 42, "").is_err());
+    assert!(resolve_gitlab_image_urls(
+        "https://gitlab.example.com",
+        "team/portal",
+        42,
+        "data:image/png;base64,AAAA"
+    )
+    .is_err());
 }

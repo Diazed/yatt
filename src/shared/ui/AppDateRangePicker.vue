@@ -7,17 +7,22 @@
       >
         <span class="flex items-center gap-2 min-w-0">
           <Calendar class="w-3.5 h-3.5 text-primary shrink-0" />
-          <span
-            v-if="presetTitle"
-            class="truncate font-medium text-text-main"
-          >{{ presetTitle }}</span>
-          <span
-            v-if="presetTitle"
-            class="h-3 w-px bg-border shrink-0"
-          />
-          <span :class="['truncate tabular-nums', presetTitle ? 'text-text-muted' : 'font-medium text-text-main']">
-            {{ rangeText }}
-          </span>
+          <template v-if="displayLabel">
+            <span class="truncate font-medium text-text-main">{{ displayLabel }}</span>
+          </template>
+          <template v-else>
+            <span
+              v-if="presetTitle"
+              class="truncate font-medium text-text-main"
+            >{{ presetTitle }}</span>
+            <span
+              v-if="presetTitle"
+              class="h-3 w-px bg-border shrink-0"
+            />
+            <span :class="['truncate tabular-nums', presetTitle ? 'text-text-muted' : 'font-medium text-text-main']">
+              {{ rangeText }}
+            </span>
+          </template>
         </span>
         <ChevronDown class="w-3.5 h-3.5 text-text-muted shrink-0" />
       </button>
@@ -145,6 +150,7 @@ const props = defineProps<{
   startDate: Date;
   endDate: Date;
   activePreset?: string;
+  displayLabel?: string;
 }>();
 
 const emit = defineEmits<{

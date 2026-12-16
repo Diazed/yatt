@@ -13,11 +13,13 @@ const buildTodo = (
   project_id: null, project_name: null, activity_id: null, activity_name: null, activity_color: null,
   status_color: '#64748b', status_system_role: null, description: null, priority: 'medium', due_date: null,
   sort_order: 0, gitlab_repo_id: null, gitlab_repo_path: null, gitlab_issue_id: null, gitlab_iid: null,
-  gitlab_url: null, gitlab_state: null, gitlab_labels: [], gitlab_item_type: null, jira_project_id: null,
+  gitlab_url: null, gitlab_state: null, gitlab_labels: [], gitlab_item_type: null, gitlab_confidential: false,
+  jira_project_id: null,
   jira_project_key: null, jira_issue_id: null, jira_issue_key: null, jira_url: null, jira_state: null,
   jira_status_category: null, jira_labels: [], external_assigned_to_me: true, external_assignee_name: null,
   local_completed_while_gitlab_open: false, checklist_items: [], tags: [], tracked_seconds: 0,
   estimated_seconds: null, external_logged_seconds: 0,
+  external_updated_at: null, external_comment_count: 0, has_unread_updates: false, unread_reason: null,
   is_timer_running: false, created_at: nowIso, updated_at: nowIso,
   ...overrides,
 })
@@ -73,7 +75,7 @@ export const createSeedGitLab = (
   nowIso: string
 ): Pick<MockState, 'gitlabConnections' | 'gitlabRepos' | 'jiraConnections' | 'jiraProjects'> => ({
   gitlabConnections: [
-    { id: 'conn-1', name: 'Company GitLab', base_url: 'https://gitlab.example.com', username: 'maik', gitlab_user_id: 101, has_token: true, created_at: nowIso },
+    { id: 'conn-1', name: 'Company GitLab', base_url: 'https://gitlab.example.com', username: 'maik', gitlab_user_id: 101, has_token: true, allow_insecure: false, created_at: nowIso },
   ],
   gitlabRepos: [{
     id: 'repo-1', connection_id: 'conn-1', connection_name: 'Company GitLab', project_id: 'proj-yatt',

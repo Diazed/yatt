@@ -134,9 +134,10 @@ const props = withDefaults(
   defineProps<{
     open: boolean;
     initialDate?: string;
+    initialEndDate?: string;
     existingAdjustment?: DayAdjustment | null;
   }>(),
-  { initialDate: '', existingAdjustment: null }
+  { initialDate: '', initialEndDate: '', existingAdjustment: null }
 );
 
 const emit = defineEmits<{
@@ -162,6 +163,7 @@ const {
 } = useDayAdjustmentDialog({
   open: toRef(props, 'open'),
   initialDate: toRef(props, 'initialDate'),
+  initialEndDate: toRef(props, 'initialEndDate'),
   existingAdjustment: toRef(props, 'existingAdjustment'),
   onSuccess: () => {
     emit('saved');

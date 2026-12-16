@@ -20,6 +20,7 @@
         v-model:base-url="baseUrl"
         v-model:email="email"
         v-model:token="token"
+        v-model:allow-insecure="allowInsecure"
         :is-edit="isEdit"
       />
 
@@ -92,7 +93,7 @@ const props = defineProps<{
   modelValue: boolean
   connection: JiraConnectionDto | null
   testConnectionFn: (payload: {
-    baseUrl: string; authType: JiraAuthType; email: string | null; token: string
+    baseUrl: string; authType: JiraAuthType; email: string | null; token: string; allowInsecure: boolean
   }) => Promise<{ ok: true; data: JiraUserTestDto } | { ok: false; error: string }>
   saveConnectionFn: (payload: SaveJiraConnectionPayload) => Promise<{ ok: true } | { ok: false; error: string }>
 }>()
@@ -105,6 +106,7 @@ const authType = ref<JiraAuthType>('cloud')
 const baseUrl = ref('')
 const email = ref('')
 const token = ref('')
+const allowInsecure = ref(false)
 const testing = ref(false)
 const saving = ref(false)
 const testSuccess = ref<string | null>(null)
@@ -120,6 +122,7 @@ watch(() => [props.modelValue, props.connection] as const, ([open, conn]) => {
   baseUrl.value = conn?.base_url ?? ''
   email.value = conn?.email ?? ''
   token.value = ''
+  allowInsecure.value = conn?.allow_insecure ?? false
   testSuccess.value = null
   errorMessage.value = null
 }, { immediate: true })
@@ -133,6 +136,7 @@ const handleTest = async () => {
     authType: authType.value,
     email: authType.value === 'cloud' ? email.value.trim() : null,
     token: token.value.trim(),
+    allowInsecure: allowInsecure.value,
   })
   testing.value = false
   if (res.ok) testSuccess.value = `Verbunden als ${res.data.display_name || res.data.account_id}`
@@ -151,6 +155,7 @@ const handleSave = async () => {
     authType: authType.value,
     email: authType.value === 'cloud' ? email.value.trim() : null,
     token: isEdit.value ? trimmedToken || null : trimmedToken,
+    allowInsecure: allowInsecure.value,
   })
   saving.value = false
   if (res.ok) {

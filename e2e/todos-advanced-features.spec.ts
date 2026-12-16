@@ -108,7 +108,7 @@ test.describe('Todos & Board Advanced Features', () => {
     await navigateTo(page, 'Todos')
 
     await page.getByText('OAuth Token-Refresh Edge-Case beheben').first().click()
-    const detailDialog = page.getByRole('dialog').filter({ hasText: /Checkliste/i })
+    const detailDialog = page.getByRole('dialog', { name: 'Todo' })
     await expect(detailDialog).toBeVisible()
     await detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
 
@@ -156,15 +156,17 @@ test.describe('Todos & Board Advanced Features', () => {
     await gotoApp(page)
     await navigateTo(page, 'Todos')
 
-    // 1. Click card -> View mode
+    // 1. Click card -> View mode (checklist hidden when empty)
     await page.getByText('OAuth Token-Refresh Edge-Case beheben').first().click()
-    const detailDialog = page.getByRole('dialog').filter({ hasText: /Checkliste/i })
+    const detailDialog = page.getByRole('dialog', { name: 'Todo' })
     await expect(detailDialog).toBeVisible()
+    await expect(detailDialog.getByRole('button', { name: 'Checkliste' })).toBeHidden()
     await expect(detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()
     await expect(detailDialog.getByRole('button', { name: 'Speichern', exact: true })).toBeHidden()
 
-    // 2. Enter Edit mode -> change title -> Abbrechen discards and returns to View mode
+    // 2. Enter Edit mode (checklist visible) -> change title -> Abbrechen discards and returns to View mode
     await detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
+    await expect(detailDialog.getByRole('button', { name: 'Checkliste' })).toBeVisible()
     const titleInput = detailDialog.getByPlaceholder(/Was muss erledigt werden/i)
     await titleInput.fill('Verworfener Titel')
     await detailDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click()

@@ -93,6 +93,11 @@ fn tag_delete_cascades_cleanly_across_activities_entries_todos_and_meetings() {
             external_assignee_name: None,
             estimated_seconds: None,
             external_logged_seconds: 0,
+            external_updated_at: None,
+            external_comment_count: 0,
+            has_unread_updates: false,
+            unread_reason: None,
+            gitlab_confidential: false,
         })
         .execute(&mut conn)
         .unwrap();

@@ -43,6 +43,10 @@
         <appearance-tab v-else-if="tab === 'appearance'" />
         <work-hours-tab v-else-if="tab === 'work_hours'" />
         <reporting-tab v-else-if="tab === 'reporting'" />
+        <IntegrationsSyncTab
+          v-else-if="tab === 'integrations_sync'"
+          @navigate-tab="tab = $event"
+        />
         <GitLabSettingsTab v-else-if="tab === 'gitlab'" />
         <JiraSettingsTab v-else-if="tab === 'jira'" />
       </div>
@@ -84,6 +88,7 @@ import {
   FileBarChart2,
   GitBranch,
   Palette,
+  RefreshCw,
   Save,
   SlidersHorizontal,
   Ticket,
@@ -93,6 +98,7 @@ import WorkHoursTab from './tabs/WorkHoursTab.vue'
 import AppearanceTab from './tabs/AppearanceTab.vue'
 import BehaviorTab from './tabs/BehaviorTab.vue'
 import ReportingTab from './tabs/ReportingTab.vue'
+import IntegrationsSyncTab from './tabs/IntegrationsSyncTab.vue'
 import GitLabSettingsTab from '../../../gitlab/settings_tab/components/GitLabSettingsTab.vue'
 import JiraSettingsTab from '../../../jira/settings_tab/components/JiraSettingsTab.vue'
 import AppButton from '../../../../shared/ui/AppButton.vue'
@@ -126,6 +132,7 @@ const navGroups: NavGroup[] = [
   {
     label: 'Verknüpfungen',
     items: [
+      { value: 'integrations_sync', label: 'Synchronisation', icon: RefreshCw },
       { value: 'gitlab', label: 'GitLab', icon: GitBranch },
       { value: 'jira', label: 'Jira', icon: Ticket },
     ],
@@ -151,7 +158,7 @@ watch(
 )
 
 const footerHint = computed(() =>
-  tab.value === 'gitlab' || tab.value === 'jira'
+  tab.value === 'integrations_sync' || tab.value === 'gitlab' || tab.value === 'jira'
     ? 'Verbindungen, Lanes & Sync-Schalter werden direkt übernommen.'
     : 'Änderungen werden beim Klick auf „Einstellungen speichern“ übernommen.'
 )

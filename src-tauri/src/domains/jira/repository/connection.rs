@@ -46,6 +46,7 @@ pub struct UpdateJiraConnectionParams<'a> {
     pub email: Option<&'a str>,
     pub account_id: Option<&'a str>,
     pub display_name: Option<&'a str>,
+    pub allow_insecure: bool,
 }
 
 pub fn update_connection(
@@ -60,6 +61,7 @@ pub fn update_connection(
             jira_connections::email.eq(params.email),
             jira_connections::account_id.eq(params.account_id),
             jira_connections::display_name.eq(params.display_name),
+            jira_connections::allow_insecure.eq(params.allow_insecure),
         ))
         .returning(JiraConnection::as_returning())
         .get_result(conn)

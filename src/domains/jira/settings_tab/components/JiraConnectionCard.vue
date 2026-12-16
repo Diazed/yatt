@@ -28,6 +28,13 @@
           <AlertCircle class="w-3 h-3" />
           Kein Token
         </span>
+        <span
+          v-if="connection.allow_insecure"
+          class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400"
+        >
+          <ShieldAlert class="w-3 h-3" />
+          Unsicher
+        </span>
       </div>
       <div class="text-[11px] text-text-muted truncate">
         {{ connection.base_url }}
@@ -59,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { AlertCircle, Pencil, ShieldCheck, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, Pencil, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-vue-next'
 import AppButton from '../../../../shared/ui/AppButton.vue'
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue'
 import type { JiraConnectionDto } from '../../api'

@@ -7,6 +7,7 @@ import {
   createTodo,
   deleteTodo,
   getExternalMappingOptions,
+  markTodoRead,
   type TodoDto,
   type TodoStatus,
 } from '../../api';
@@ -55,39 +56,14 @@ function useColumnMappingOptions(todos: Ref<TodoDto[]>, statuses: Ref<TodoStatus
   return { columnMappingOptions, loadExternalMappingOptions };
 }
 
-export function useTodoBoard() {
-  const sync = useTodoSync();
-
-  const sortedStatuses = computed(() =>
-    [...sync.statuses.value].sort((a, b) => a.sort_order - b.sort_order)
-  );
-  const doneStatus = computed(
-    () => sync.statuses.value.find((s) => s.system_role === 'done') ?? null
-  );
-  const { columnMappingOptions, loadExternalMappingOptions } = useColumnMappingOptions(
-    sync.todos,
-    sync.statuses
-  );
-
-  const filters = useTodoFilters(sync.todos);
-  const columns = useTodoStatusColumns({
-    statuses: sync.statuses,
-    sortedStatuses,
-    errorMessage: sync.errorMessage,
-    reloadTodos: sync.reloadTodos,
-  });
-  const timerAndMove = useTodoTimerAndMove({
-    statuses: sync.statuses,
-    todos: sync.todos,
-    doneStatus,
-    errorMessage: sync.errorMessage,
-    reloadTodos: sync.reloadTodos,
-  });
-
+function createTodoCrudActions(
+  sync: ReturnType<typeof useTodoSync>,
+  projectFilter: Ref<string>
+) {
   const quickAddTodo = async (rawTitle: string): Promise<boolean> => {
     const trimmed = rawTitle.trim();
     if (!trimmed) return false;
-    const pf = filters.projectFilter.value;
+    const pf = projectFilter.value;
     const res = await createTodo({
       title: trimmed,
       projectId: pf !== 'all' && pf !== 'inbox' ? pf : null,
@@ -122,15 +98,56 @@ export function useTodoBoard() {
     dispatchAppEvents([EVENT_TODOS_UPDATED]);
   };
 
+  const markTodoAsRead = async (todo: TodoDto) => {
+    const res = await markTodoRead(todo.id)();
+    if (E.isLeft(res)) {
+      sync.errorMessage.value = formatAppError(res.left);
+      return;
+    }
+    await sync.reloadTodos();
+    dispatchAppEvents([EVENT_TODOS_UPDATED]);
+  };
+
+  return { quickAddTodo, removeTodo, assignTodoToMe, markTodoAsRead };
+}
+
+export function useTodoBoard() {
+  const sync = useTodoSync();
+
+  const sortedStatuses = computed(() =>
+    [...sync.statuses.value].sort((a, b) => a.sort_order - b.sort_order)
+  );
+  const doneStatus = computed(
+    () => sync.statuses.value.find((s) => s.system_role === 'done') ?? null
+  );
+  const { columnMappingOptions, loadExternalMappingOptions } = useColumnMappingOptions(
+    sync.todos,
+    sync.statuses
+  );
+
+  const filters = useTodoFilters(sync.todos);
+  const columns = useTodoStatusColumns({
+    statuses: sync.statuses,
+    sortedStatuses,
+    errorMessage: sync.errorMessage,
+    reloadTodos: sync.reloadTodos,
+  });
+  const timerAndMove = useTodoTimerAndMove({
+    statuses: sync.statuses,
+    todos: sync.todos,
+    doneStatus,
+    errorMessage: sync.errorMessage,
+    reloadTodos: sync.reloadTodos,
+  });
+  const actions = createTodoCrudActions(sync, filters.projectFilter);
+
   return {
     ...sync,
     sortedStatuses,
     columnMappingOptions,
     loadExternalMappingOptions,
     ...filters,
-    quickAddTodo,
-    removeTodo,
-    assignTodoToMe,
+    ...actions,
     ...columns,
     ...timerAndMove,
   };

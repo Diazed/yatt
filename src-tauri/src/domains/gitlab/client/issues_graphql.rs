@@ -53,6 +53,11 @@ struct GqlIssueNode {
     state: String,
     web_url: String,
     due_date: Option<String>,
+    updated_at: Option<String>,
+    #[serde(default)]
+    user_notes_count: Option<i32>,
+    #[serde(default)]
+    confidential: bool,
     labels: Option<GqlLabelConnection>,
     assignees: Option<GqlUserConnection>,
 }
@@ -94,7 +99,7 @@ pub(super) async fn fetch_explicitly_subscribed_issues(
                 issues(state: opened, subscribed: EXPLICITLY_SUBSCRIBED, first: 100, after: $after) {
                     pageInfo { hasNextPage endCursor }
                     nodes {
-                        id iid title description state webUrl dueDate
+                        id iid title description state webUrl dueDate updatedAt userNotesCount confidential
                         labels { nodes { title } }
                         assignees { nodes { id username name } }
                     }
@@ -175,6 +180,9 @@ pub(super) async fn fetch_explicitly_subscribed_issues(
                 assignee: assignees.first().cloned(),
                 assignees,
                 time_stats: None,
+                updated_at: node.updated_at,
+                user_notes_count: node.user_notes_count.unwrap_or(0).max(0),
+                confidential: node.confidential,
             });
         }
 

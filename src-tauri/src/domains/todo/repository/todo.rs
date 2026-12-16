@@ -78,6 +78,17 @@ pub fn touch_todo_updated_at(
         .map_err(Into::into)
 }
 
+pub fn clear_todo_unread_updates(conn: &mut SqliteConnection, id: &str) -> Result<(), AppError> {
+    diesel::update(todos::table.filter(todos::id.eq(id)))
+        .set((
+            todos::has_unread_updates.eq(false),
+            todos::unread_reason.eq(None::<String>),
+        ))
+        .execute(conn)
+        .map(|_| ())
+        .map_err(Into::into)
+}
+
 pub fn replace_todo_tags(
     conn: &mut SqliteConnection,
     todo_id: &str,

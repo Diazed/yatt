@@ -31,6 +31,10 @@ pub(super) struct ExistingJiraTodoRow {
     pub external_assigned_to_me: bool,
     pub external_assignee_name: Option<String>,
     pub local_completed_while_gitlab_open: bool,
+    pub external_updated_at: Option<String>,
+    pub external_comment_count: i32,
+    pub has_unread_updates: bool,
+    pub unread_reason: Option<String>,
 }
 
 #[derive(Debug, Insertable)]
@@ -57,6 +61,10 @@ pub(super) struct NewSyncedJiraTodo {
     pub external_assigned_to_me: bool,
     pub external_assignee_name: Option<String>,
     pub local_completed_while_gitlab_open: bool,
+    pub external_updated_at: Option<String>,
+    pub external_comment_count: i32,
+    pub has_unread_updates: bool,
+    pub unread_reason: Option<String>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }

@@ -91,7 +91,7 @@
         <div class="flex items-center gap-2 pt-2 border-t border-border/60 text-[11px] text-text-muted">
           <ShieldCheck class="w-3.5 h-3.5 text-primary shrink-0" />
           <span>
-            API-Tokens &amp; PATs werden sicher im Windows-Tresor gespeichert. Der Auto-Sync nutzt dasselbe Intervall wie GitLab.
+            API-Tokens &amp; PATs werden sicher im Windows-Tresor gespeichert. Das Auto-Sync-Intervall wird zentral unter „Synchronisation“ konfiguriert.
           </span>
         </div>
       </div>

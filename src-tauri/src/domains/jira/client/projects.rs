@@ -3,8 +3,7 @@ use serde::Deserialize;
 use crate::error::AppError;
 use super::super::models::{JiraApiStatus, JiraApiUser, JiraRemoteProjectDto};
 use super::http::{
-    api_prefix, apply_auth, build_http_client, map_network_error, normalize_base_url,
-    parse_json_response, validate_credentials,
+    api_prefix, apply_auth, map_network_error, parse_json_response, prepare_request,
 };
 
 pub async fn verify_user(
@@ -12,10 +11,10 @@ pub async fn verify_user(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
 ) -> Result<JiraApiUser, AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     let endpoint = format!("{}{}/myself", normalized_url, api_prefix(auth_type));
     let req = apply_auth(client.get(&endpoint), auth_type, email, token)
@@ -35,11 +34,11 @@ pub async fn search_remote_projects(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     search: Option<&str>,
 ) -> Result<Vec<JiraRemoteProjectDto>, AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     if auth_type == "cloud" {
         let endpoint = format!("{}/rest/api/3/project/search", normalized_url);
@@ -82,11 +81,11 @@ pub async fn fetch_project_statuses(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     project_key: &str,
 ) -> Result<Vec<String>, AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     let endpoint = format!(
         "{}{}/project/{}/statuses",

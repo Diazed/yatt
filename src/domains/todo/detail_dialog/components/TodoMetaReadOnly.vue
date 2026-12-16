@@ -2,13 +2,13 @@
   <div class="space-y-4 text-xs">
     <div class="space-y-1">
       <span class="block text-[11px] font-medium text-text-muted">Status</span>
-      <div class="flex items-center gap-2 text-text-main font-medium">
-        <span
-          class="w-2.5 h-2.5 rounded-full shrink-0"
-          :style="{ backgroundColor: status?.color || '#94a3b8' }"
-        />
-        <span class="truncate">{{ status?.name || 'Kein Status' }}</span>
-      </div>
+      <TodoStatusQuickMenu
+        :statuses="statuses"
+        :current-status-id="todo.status_id"
+        :current-status-name="currentStatus?.name"
+        :current-status-color="currentStatus?.color"
+        @select="emit('change-status', $event)"
+      />
     </div>
 
     <div
@@ -105,12 +105,19 @@
       </div>
     </div>
 
-    <div
-      v-if="todo.tags.length > 0"
-      class="pt-3 border-t border-border/60 space-y-1.5"
-    >
-      <span class="block text-[11px] font-medium text-text-muted">Tags</span>
-      <div class="flex flex-wrap gap-1.5">
+    <div class="pt-3 border-t border-border/60 space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="block text-[11px] font-medium text-text-muted">Tags</span>
+        <TodoLabelsPopover
+          :todo="todo"
+          compact
+          @updated="emit('todo-updated', $event)"
+        />
+      </div>
+      <div
+        v-if="todo.tags.length > 0"
+        class="flex flex-wrap gap-1.5"
+      >
         <span
           v-for="tag in todo.tags"
           :key="tag.id"
@@ -128,6 +135,8 @@ import { computed, ref } from 'vue'
 import * as E from 'fp-ts/Either'
 import { Calendar, Check, Clock } from 'lucide-vue-next'
 import AppButton from '../../../../shared/ui/AppButton.vue'
+import TodoLabelsPopover from '../../components/TodoLabelsPopover.vue'
+import TodoStatusQuickMenu from '../../components/TodoStatusQuickMenu.vue'
 import { logExternalWorklog, type TodoDto, type TodoPriority, type TodoStatus } from '../../api'
 import type { Project } from '../../../project/api'
 import type { Activity } from '../../../activity/api'
@@ -143,7 +152,12 @@ const props = defineProps<{
   activities: Activity[]
 }>()
 
-const status = computed(() => props.statuses.find((s) => s.id === props.todo.status_id) ?? null)
+const emit = defineEmits<{
+  (e: 'change-status', statusId: string): void
+  (e: 'todo-updated', todo: TodoDto): void
+}>()
+
+const currentStatus = computed(() => props.statuses.find((s) => s.id === props.todo.status_id) ?? null)
 const project = computed(() => props.projects.find((p) => p.id === props.todo.project_id) ?? null)
 const activity = computed(() => props.activities.find((a) => a.id === props.todo.activity_id) ?? null)
 

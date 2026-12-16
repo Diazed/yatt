@@ -7,7 +7,10 @@
       :hide-create="hideCreate"
       :create-label="createLabel"
       :columns="columnToggleItems"
+      :is-column-customized="isColumnCustomized"
       @toggle-column="toggleColumn"
+      @move-column="moveColumn"
+      @reset-columns="resetColumns"
       @create="$emit('create')"
     >
       <template #toolbar-actions>
@@ -48,6 +51,12 @@
                   v-else
                   class="w-3.5 h-3.5 opacity-40"
                 />
+                <span
+                  v-if="table.getState().sorting.length > 1 && header.column.getSortIndex() !== -1"
+                  class="text-[10px] font-bold text-primary bg-primary/15 rounded px-1 leading-tight tabular-nums"
+                >
+                  {{ header.column.getSortIndex() + 1 }}
+                </span>
               </button>
               <span v-else>{{ String(header.column.columnDef.header ?? '') }}</span>
             </th>
@@ -152,6 +161,7 @@ const props = defineProps<{
   hideActions?: boolean;
   createLabel?: string;
   copyableCells?: boolean;
+  storageKey?: string;
   filterFn?: (item: T, query: string) => boolean;
 }>();
 
@@ -164,12 +174,16 @@ const emit = defineEmits<{
 
 const internalSearch = ref('');
 
-const { table, hideableColumns, getProcessedRows, getVisibleColumnKeys } = useDataTable<T>({
+const {
+  table, hideableColumns, moveColumn, resetColumns, isColumnCustomized,
+  getProcessedRows, getVisibleColumnKeys,
+} = useDataTable<T>({
   headers: toRef(props, 'headers'),
   items: toRef(props, 'items'),
   globalFilter: internalSearch,
   filterFn: toRef(props, 'filterFn'),
   hideActions: toRef(props, 'hideActions'),
+  storageKey: toRef(props, 'storageKey'),
 });
 
 const onCellDblClick = (item: T, columnKey: string) => {

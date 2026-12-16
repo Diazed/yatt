@@ -1,20 +1,18 @@
 use crate::error::AppError;
 use super::http::{
-    build_http_client, map_network_error, normalize_base_url, parse_write_json_response,
-    validate_token, PRIVATE_TOKEN_HEADER,
+    map_network_error, parse_write_json_response, prepare_request, PRIVATE_TOKEN_HEADER,
 };
 
 pub async fn update_time_estimate(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     iid: i32,
     is_mr: bool,
     estimated_seconds: Option<i32>,
 ) -> Result<(), AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    let clean_token = validate_token(token)?;
-    let client = build_http_client()?;
+    let (normalized_url, clean_token, client) = prepare_request(base_url, token, allow_insecure)?;
     let resource = if is_mr { "merge_requests" } else { "issues" };
 
     let response = if let Some(secs) = estimated_seconds.filter(|s| *s > 0) {
@@ -49,15 +47,14 @@ pub async fn update_time_estimate(
 pub async fn add_spent_time(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     iid: i32,
     is_mr: bool,
     seconds: i32,
     summary: Option<&str>,
 ) -> Result<(), AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    let clean_token = validate_token(token)?;
-    let client = build_http_client()?;
+    let (normalized_url, clean_token, client) = prepare_request(base_url, token, allow_insecure)?;
     let resource = if is_mr { "merge_requests" } else { "issues" };
     let endpoint = format!(
         "{}/api/v4/projects/{}/{}/{}/add_spent_time",

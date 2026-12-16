@@ -1,21 +1,18 @@
 use serde_json::{json, Value};
 use crate::error::AppError;
-use super::http::{
-    api_prefix, apply_auth, build_http_client, check_status, map_network_error, normalize_base_url,
-    validate_credentials,
-};
+use super::http::{api_prefix, apply_auth, check_status, map_network_error, prepare_request};
 
 async fn put_issue_endpoint(
     base_url: &str,
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     path_suffix: &str,
     body: &Value,
 ) -> Result<(), AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
     let endpoint = format!("{}{}{}", normalized_url, api_prefix(auth_type), path_suffix);
 
     let req = apply_auth(client.put(&endpoint), auth_type, email, token)
@@ -31,6 +28,7 @@ pub async fn update_issue_description(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
     description: Option<&str>,
 ) -> Result<(), AppError> {
@@ -63,6 +61,7 @@ pub async fn update_issue_description(
         auth_type,
         email,
         token,
+        allow_insecure,
         &format!("/issue/{}", issue_key),
         &json!({ "fields": { "description": desc_value } }),
     )
@@ -74,6 +73,7 @@ pub async fn assign_issue(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
     account_id: &str,
 ) -> Result<(), AppError> {
@@ -87,6 +87,7 @@ pub async fn assign_issue(
         auth_type,
         email,
         token,
+        allow_insecure,
         &format!("/issue/{}/assignee", issue_key),
         &body,
     )
@@ -98,6 +99,7 @@ pub async fn update_issue_priority(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
     priority: &str,
 ) -> Result<(), AppError> {
@@ -113,6 +115,7 @@ pub async fn update_issue_priority(
         auth_type,
         email,
         token,
+        allow_insecure,
         &format!("/issue/{}", issue_key),
         &json!({ "fields": { "priority": { "name": jira_name } } }),
     )
@@ -124,6 +127,7 @@ pub async fn update_issue_due_date(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
     due_date: Option<&str>,
 ) -> Result<(), AppError> {
@@ -133,8 +137,30 @@ pub async fn update_issue_due_date(
         auth_type,
         email,
         token,
+        allow_insecure,
         &format!("/issue/{}", issue_key),
         &json!({ "fields": { "duedate": clean_due } }),
+    )
+    .await
+}
+
+pub async fn update_issue_labels(
+    base_url: &str,
+    auth_type: &str,
+    email: Option<&str>,
+    token: &str,
+    allow_insecure: bool,
+    issue_key: &str,
+    labels: &[String],
+) -> Result<(), AppError> {
+    put_issue_endpoint(
+        base_url,
+        auth_type,
+        email,
+        token,
+        allow_insecure,
+        &format!("/issue/{}", issue_key),
+        &json!({ "fields": { "labels": labels } }),
     )
     .await
 }

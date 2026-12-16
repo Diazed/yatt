@@ -13,8 +13,9 @@ pub fn get_gitlab_connections() -> Result<Vec<GitLabConnectionDto>, AppError> {
 pub async fn test_gitlab_connection(
     base_url: String,
     token: String,
+    allow_insecure: Option<bool>,
 ) -> Result<GitLabUserTestDto, AppError> {
-    service::test_gitlab_connection(base_url, token).await
+    service::test_gitlab_connection(base_url, token, allow_insecure.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -22,8 +23,9 @@ pub async fn create_gitlab_connection(
     name: String,
     base_url: String,
     token: String,
+    allow_insecure: Option<bool>,
 ) -> Result<GitLabConnectionDto, AppError> {
-    service::create_gitlab_connection(name, base_url, token).await
+    service::create_gitlab_connection(name, base_url, token, allow_insecure.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -32,8 +34,10 @@ pub async fn update_gitlab_connection(
     name: String,
     base_url: String,
     token: Option<String>,
+    allow_insecure: Option<bool>,
 ) -> Result<GitLabConnectionDto, AppError> {
-    service::update_gitlab_connection(id, name, base_url, token).await
+    service::update_gitlab_connection(id, name, base_url, token, allow_insecure.unwrap_or(false))
+        .await
 }
 
 #[tauri::command]

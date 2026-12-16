@@ -8,10 +8,26 @@ import {
   getMockCalls,
   getMockState,
   gotoApp,
+  navigateTo,
   setMockIdleSeconds,
   setMockSetting,
   stopMockActiveTimer,
 } from './helpers/app'
+import type { Page } from '@playwright/test'
+
+async function enableShowSeconds(page: Page): Promise<void> {
+  await navigateTo(page, 'Einstellungen')
+  const settingsNav = page.getByRole('navigation', { name: 'Einstellungsbereiche' })
+  await settingsNav.getByRole('button', { name: 'Arbeitszeiten' }).click()
+  await page.getByRole('switch', { name: 'Erinnerung gegen Durcharbeiten' }).click()
+  await page.getByRole('switch', { name: 'Hinweis bei zu wenig Pausen anzeigen' }).click()
+  await page
+    .getByRole('switch', { name: 'Sekunden in Zeitanzeigen & Zeitfeldern anzeigen' })
+    .click()
+  await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
+  await expect(page.getByText(/Einstellungen.*gespeichert/i)).toBeVisible()
+  await navigateTo(page, 'Dashboard')
+}
 
 test.describe('AwayDialog (Abwesenheit erkannt)', () => {
   test('opens after idle threshold is exceeded and user returns, and "Weiter als Arbeitszeit" keeps timer intact', async ({
@@ -76,8 +92,8 @@ test.describe('AwayDialog (Abwesenheit erkannt)', () => {
     expect(active!.pauses.length).toBe(1)
     expect(active!.pauses[0].end_time).not.toBeNull()
 
-    const updatePauseCalls = await getMockCalls(page, 'update_pause')
-    expect(updatePauseCalls.length).toBe(1)
+    const createPauseCalls = await getMockCalls(page, 'create_pause')
+    expect(createPauseCalls.length).toBe(1)
     assertNoErrors()
   })
 
@@ -177,9 +193,9 @@ test.describe('AwayDialog (Abwesenheit erkannt)', () => {
     await dialog.getByRole('button', { name: 'Als Pause buchen' }).click()
     await expect(dialog).toBeHidden()
 
-    const updatePauseCalls = await getMockCalls(page, 'update_pause')
-    expect(updatePauseCalls.length).toBe(1)
-    const endTimeStr = updatePauseCalls[0].args.endTime as string
+    const createPauseCalls = await getMockCalls(page, 'create_pause')
+    expect(createPauseCalls.length).toBe(1)
+    const endTimeStr = createPauseCalls[0].args.endTime as string
     const endTimeMs = new Date(`${endTimeStr}Z`).getTime()
     const expectedEndMs = returnNowMs - 8_000
     expect(Math.abs(endTimeMs - expectedEndMs)).toBeLessThanOrEqual(5_000)
@@ -300,7 +316,7 @@ test.describe('SuspendDialog (Ruhezustand erkannt)', () => {
 })
 
 test.describe('Coffee Break (< 15 min) & Active Pause Mode Behavior', () => {
-  test('AwayDialog offers "Als Kaffeepause buchen" under 15 min and hides it at >= 15 min', async ({
+  test('AwayDialog offers "Als Kaffeepause buchen" under 15 min and "Als Arbeitspause buchen" at >= 15 min', async ({
     page,
   }) => {
     const assertNoErrors = attachErrorGuard(page)
@@ -321,11 +337,11 @@ test.describe('Coffee Break (< 15 min) & Active Pause Mode Behavior', () => {
     await coffeeBtn.click()
     await expect(dialog).toBeHidden()
 
-    const updateCalls = await getMockCalls(page, 'update_pause')
-    expect(updateCalls.length).toBe(1)
-    expect(updateCalls[0].args.countsAsWork).toBe(true)
+    const shortCalls = await getMockCalls(page, 'create_pause')
+    expect(shortCalls.length).toBe(1)
+    expect(shortCalls[0].args.countsAsWork).toBe(true)
 
-    // 2. Long absence (20 min = 1200s >= 15 min) -> coffee break option hidden
+    // 2. Long absence (20 min = 1200s >= 15 min) -> coffee break hidden, "Als Arbeitspause buchen" visible & saves countsAsWork: true
     await clearMockCalls(page)
     await setMockIdleSeconds(page, 1200)
     await page.clock.runFor(10_500)
@@ -334,11 +350,14 @@ test.describe('Coffee Break (< 15 min) & Active Pause Mode Behavior', () => {
 
     await expect(dialog).toBeVisible()
     await expect(coffeeBtn).toBeHidden()
-    await dialog.getByRole('button', { name: 'Als Pause buchen' }).click()
+    const workBreakBtn = dialog.getByRole('button', { name: 'Als Arbeitspause buchen' })
+    await expect(workBreakBtn).toBeVisible()
+    await workBreakBtn.click()
     await expect(dialog).toBeHidden()
 
-    const longCalls = await getMockCalls(page, 'update_pause')
-    expect(longCalls[0].args.countsAsWork).toBe(false)
+    const longCalls = await getMockCalls(page, 'create_pause')
+    expect(longCalls.length).toBe(1)
+    expect(longCalls[0].args.countsAsWork).toBe(true)
     assertNoErrors()
   })
 
@@ -442,6 +461,230 @@ test.describe('Coffee Break (< 15 min) & Active Pause Mode Behavior', () => {
 
     // Trigger SuspendDialog directly via fast-forward or verify pause mode UI
     await expect(activeTimerBar(page)).toBeVisible()
+    assertNoErrors()
+  })
+})
+
+test.describe('Live Ticking, Locked Start Time & Threshold Transition', () => {
+  test('AwayDialog ticks duration & endTime live and preserves locked startTime across a second idle cycle', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await page.clock.install()
+    await gotoApp(page)
+    await enableShowSeconds(page)
+    await clearMockCalls(page)
+
+    const tBeforeIdle = await page.evaluate(() => Date.now())
+    await setMockIdleSeconds(page, 420)
+    await page.clock.runFor(2_500)
+    const expectedOriginalStartMs = tBeforeIdle + 1_000 - 420_000
+
+    await setMockIdleSeconds(page, 0)
+    await page.clock.runFor(2_500)
+
+    const dialog = dialogByTitle(page, 'Abwesenheit erkannt')
+    await expect(dialog).toBeVisible()
+
+    const headline = dialog.locator('h3')
+    const timeRange = dialog.locator('.font-mono').first()
+    const initialHeadline = (await headline.textContent())?.trim() ?? ''
+    const initialRange = (await timeRange.textContent())?.trim() ?? ''
+    expect(initialHeadline).toMatch(/^7m \d{2}s inaktiv$/)
+    expect(initialRange).toMatch(/^\d{2}:\d{2}:\d{2} – \d{2}:\d{2}:\d{2}$/)
+    const [initialStartPart, initialEndPart] = initialRange.split(' – ')
+
+    // Advance fake clock by 2+ minutes while dialog remains open
+    await page.clock.fastForward(125_000)
+    await page.clock.runFor(1_500)
+
+    const tickedHeadline = (await headline.textContent())?.trim() ?? ''
+    const tickedRange = (await timeRange.textContent())?.trim() ?? ''
+    expect(tickedHeadline).not.toBe(initialHeadline)
+    expect(tickedHeadline).toMatch(/^9m \d{2}s inaktiv$/)
+    const [tickedStartPart, tickedEndPart] = tickedRange.split(' – ')
+    expect(tickedStartPart).toBe(initialStartPart)
+    expect(tickedEndPart).not.toBe(initialEndPart)
+
+    // Simulate a SECOND idle/return cycle while AwayDialog is STILL open
+    await setMockIdleSeconds(page, 360)
+    await page.clock.runFor(2_500)
+    await setMockIdleSeconds(page, 0)
+    await page.clock.runFor(2_500)
+
+    await expect(dialog).toBeVisible()
+    const afterSecondCycleRange = (await timeRange.textContent())?.trim() ?? ''
+    expect(afterSecondCycleRange.startsWith(`${initialStartPart} – `)).toBe(true)
+
+    await clearMockCalls(page)
+    const clickNowMs = await page.evaluate(() => Date.now())
+    await dialog.getByRole('button', { name: 'Als Pause buchen' }).click()
+    await expect(dialog).toBeHidden()
+
+    const createCalls = await getMockCalls(page, 'create_pause')
+    expect(createCalls.length).toBe(1)
+    const startMs = new Date(`${createCalls[0].args.startTime as string}Z`).getTime()
+    const endMs = new Date(`${createCalls[0].args.endTime as string}Z`).getTime()
+    expect(Math.abs(startMs - expectedOriginalStartMs)).toBeLessThanOrEqual(3_000)
+    expect(Math.abs(endMs - clickNowMs)).toBeLessThanOrEqual(5_000)
+    expect(createCalls[0].args.countsAsWork).toBe(false)
+    assertNoErrors()
+  })
+
+  test('SuspendDialog (running >= 15 min) ticks live, keeps locked startTime, and saves "Als Arbeitspause buchen" with countsAsWork: true', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await page.clock.install()
+    await gotoApp(page)
+    await enableShowSeconds(page)
+    await page.clock.runFor(16_000)
+
+    const lastHeartbeatMs = await page.evaluate(() =>
+      Number(window.localStorage.getItem('yatt_last_heartbeat') ?? '0')
+    )
+    expect(lastHeartbeatMs).toBeGreaterThan(0)
+
+    await page.clock.fastForward(20 * 60 * 1000)
+    await page.clock.runFor(1_500)
+
+    const dialog = dialogByTitle(page, 'Ruhezustand erkannt')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Als Kaffeepause buchen' })).toBeHidden()
+    const workBreakBtn = dialog.getByRole('button', { name: 'Als Arbeitspause buchen' })
+    await expect(workBreakBtn).toBeVisible()
+
+    const headline = dialog.locator('h3')
+    const timeRange = dialog.locator('.font-mono').first()
+    const initialHeadline = (await headline.textContent())?.trim() ?? ''
+    const initialRange = (await timeRange.textContent())?.trim() ?? ''
+    expect(initialHeadline).toMatch(/^20m \d{2}s Ausfallzeit$/)
+    expect(initialRange).toMatch(/^\d{2}:\d{2}:\d{2} – \d{2}:\d{2}:\d{2} Uhr$/)
+    const [initialStartPart, initialEndPart] = initialRange.split(' – ')
+
+    await page.clock.fastForward(125_000)
+    await page.clock.runFor(1_500)
+
+    const tickedHeadline = (await headline.textContent())?.trim() ?? ''
+    const tickedRange = (await timeRange.textContent())?.trim() ?? ''
+    expect(tickedHeadline).toMatch(/^22m \d{2}s Ausfallzeit$/)
+    const [tickedStartPart, tickedEndPart] = tickedRange.split(' – ')
+    expect(tickedStartPart).toBe(initialStartPart)
+    expect(tickedEndPart).not.toBe(initialEndPart)
+
+    await clearMockCalls(page)
+    const clickNowMs = await page.evaluate(() => Date.now())
+    await workBreakBtn.click()
+    await expect(dialog).toBeHidden()
+
+    const createCalls = await getMockCalls(page, 'create_pause')
+    expect(createCalls.length).toBe(1)
+    expect(createCalls[0].args.countsAsWork).toBe(true)
+    const startMs = new Date(`${createCalls[0].args.startTime as string}Z`).getTime()
+    const endMs = new Date(`${createCalls[0].args.endTime as string}Z`).getTime()
+    expect(Math.abs(startMs - lastHeartbeatMs)).toBeLessThanOrEqual(2_000)
+    expect(Math.abs(endMs - clickNowMs)).toBeLessThanOrEqual(5_000)
+    assertNoErrors()
+  })
+
+  test('SuspendDialog (active unpaid pause >= 15 min) ticks live and "Als Arbeitspause beenden" preserves openPause.start_time with live endTime', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await page.clock.install()
+    await gotoApp(page)
+    await enableShowSeconds(page)
+    await page.clock.runFor(16_000)
+
+    const pauseStartIso = await page.evaluate(() => {
+      const s = window.__YATT_DEV_MOCK__?.getState()
+      const active = s?.entries.find((e) => e.end_time === null)
+      if (!active) return ''
+      const startIso = new Date(Date.now() - 10 * 60 * 1000).toISOString().slice(0, 19)
+      active.pauses.push({
+        id: 'p-suspend-unpaid-long',
+        time_entry_id: active.id,
+        start_time: startIso,
+        end_time: null,
+        counts_as_work: false,
+      })
+      window.dispatchEvent(new Event('timer-updated'))
+      return startIso
+    })
+    expect(pauseStartIso).not.toBe('')
+
+    await page.clock.fastForward(10 * 60 * 1000)
+    await page.clock.runFor(1_500)
+
+    const dialog = dialogByTitle(page, 'Ruhezustand · Pause aktiv')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('Pausenmodus aktiv')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Als Kaffeepause beenden' })).toBeHidden()
+    const resumeWorkBtn = dialog.getByRole('button', { name: 'Als Arbeitspause beenden' })
+    await expect(resumeWorkBtn).toBeVisible()
+
+    const headline = dialog.locator('h3')
+    await expect(headline).toHaveText(/^20m \d{2}s Gesamtpause$/)
+
+    await page.clock.fastForward(125_000)
+    await page.clock.runFor(1_500)
+    await expect(headline).toHaveText(/^22m \d{2}s Gesamtpause$/)
+
+    await clearMockCalls(page)
+    const clickNowMs = await page.evaluate(() => Date.now())
+    await resumeWorkBtn.click()
+    await expect(dialog).toBeHidden()
+
+    const updateCalls = await getMockCalls(page, 'update_pause')
+    expect(updateCalls.length).toBe(1)
+    expect(updateCalls[0].args.startTime).toBe(pauseStartIso)
+    expect(updateCalls[0].args.countsAsWork).toBe(true)
+    const endMs = new Date(`${updateCalls[0].args.endTime as string}Z`).getTime()
+    expect(Math.abs(endMs - clickNowMs)).toBeLessThanOrEqual(5_000)
+    assertNoErrors()
+  })
+
+  test('AwayDialog transitions live from < 15 min ("Als Kaffeepause buchen") to >= 15 min ("Als Arbeitspause buchen") with locked startTime', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await page.clock.install()
+    await gotoApp(page)
+
+    const tBeforeIdle = await page.evaluate(() => Date.now())
+    await setMockIdleSeconds(page, 14 * 60)
+    await page.clock.runFor(2_500)
+    const expectedStartMs = tBeforeIdle + 1_000 - 14 * 60 * 1000
+
+    await setMockIdleSeconds(page, 0)
+    await page.clock.runFor(2_500)
+
+    const dialog = dialogByTitle(page, 'Abwesenheit erkannt')
+    await expect(dialog).toBeVisible()
+    const coffeeBtn = dialog.getByRole('button', { name: 'Als Kaffeepause buchen' })
+    const workBreakBtn = dialog.getByRole('button', { name: 'Als Arbeitspause buchen' })
+    await expect(coffeeBtn).toBeVisible()
+    await expect(workBreakBtn).toBeHidden()
+
+    // Advance clock by 2+ minutes while dialog remains open -> crosses 15 min threshold
+    await page.clock.fastForward(125_000)
+    await page.clock.runFor(1_500)
+
+    await expect(coffeeBtn).toBeHidden()
+    await expect(workBreakBtn).toBeVisible()
+
+    await clearMockCalls(page)
+    const clickNowMs = await page.evaluate(() => Date.now())
+    await workBreakBtn.click()
+    await expect(dialog).toBeHidden()
+
+    const createCalls = await getMockCalls(page, 'create_pause')
+    expect(createCalls.length).toBe(1)
+    expect(createCalls[0].args.countsAsWork).toBe(true)
+    const startMs = new Date(`${createCalls[0].args.startTime as string}Z`).getTime()
+    const endMs = new Date(`${createCalls[0].args.endTime as string}Z`).getTime()
+    expect(Math.abs(startMs - expectedStartMs)).toBeLessThanOrEqual(3_000)
+    expect(Math.abs(endMs - clickNowMs)).toBeLessThanOrEqual(5_000)
     assertNoErrors()
   })
 })

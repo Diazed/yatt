@@ -121,13 +121,17 @@
         :search-query="searchQuery"
         :project-filter="projectFilter"
         :priority-filter="priorityFilter"
-        :show-done="showDone"
-        :show-done-toggle="viewMode === 'list'"
+        :show-status-filter="viewMode === 'list'"
+        :statuses="statuses"
+        :hidden-status-ids="hiddenStatusIds"
+        :counts-by-status="countsByStatus"
         :projects="projects"
         @update:search-query="$emit('update:searchQuery', $event)"
         @update:project-filter="$emit('update:projectFilter', $event)"
         @update:priority-filter="$emit('update:priorityFilter', $event)"
-        @update:show-done="$emit('update:showDone', $event)"
+        @toggle-status="$emit('toggle-status', $event)"
+        @show-all-statuses="$emit('show-all-statuses')"
+        @show-only-open-statuses="$emit('show-only-open-statuses')"
       />
 
       <span
@@ -150,6 +154,7 @@ import { Check, Columns3, CornerDownLeft, List, Plus, RefreshCw, SlidersHorizont
 import AppButton from '../../../../shared/ui/AppButton.vue';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
 import type { Project } from '../../../project/api';
+import type { TodoStatus } from '../../api';
 import type { TodoPriorityFilter } from '../composables/useTodoFilters';
 import TodosFilterControls from './TodosFilterControls.vue';
 
@@ -166,7 +171,9 @@ const props = withDefaults(
     searchQuery: string;
     projectFilter: string;
     priorityFilter: TodoPriorityFilter;
-    showDone: boolean;
+    statuses: TodoStatus[];
+    hiddenStatusIds: string[];
+    countsByStatus: Record<string, number>;
     projects: Project[];
     completedTodayCount?: number;
   }>(),
@@ -177,23 +184,13 @@ const props = withDefaults(
 
 const bumpingCompleted = ref(false);
 let bumpTimer: ReturnType<typeof setTimeout> | null = null;
-
-watch(
-  () => props.completedTodayCount,
-  (next, prev) => {
-    if (next > prev) {
-      bumpingCompleted.value = true;
-      if (bumpTimer) clearTimeout(bumpTimer);
-      bumpTimer = setTimeout(() => {
-        bumpingCompleted.value = false;
-      }, 620);
-    }
-  }
-);
-
-onBeforeUnmount(() => {
+watch(() => props.completedTodayCount, (next, prev) => {
+  if (next <= prev) return;
+  bumpingCompleted.value = true;
   if (bumpTimer) clearTimeout(bumpTimer);
+  bumpTimer = setTimeout(() => { bumpingCompleted.value = false; }, 620);
 });
+onBeforeUnmount(() => { if (bumpTimer) clearTimeout(bumpTimer); });
 
 defineEmits<{
   (e: 'update:viewMode', value: 'board' | 'list'): void;
@@ -202,7 +199,9 @@ defineEmits<{
   (e: 'update:searchQuery', value: string): void;
   (e: 'update:projectFilter', value: string): void;
   (e: 'update:priorityFilter', value: TodoPriorityFilter): void;
-  (e: 'update:showDone', value: boolean): void;
+  (e: 'toggle-status', statusId: string): void;
+  (e: 'show-all-statuses'): void;
+  (e: 'show-only-open-statuses'): void;
   (e: 'quick-add'): void;
   (e: 'sync-gitlab'): void;
   (e: 'open-create'): void;

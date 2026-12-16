@@ -8,7 +8,7 @@ use crate::error::AppError;
 use crate::schema::todos;
 use super::{
     current_utc_timestamp, is_bidi_enabled_for_todo, load_gitlab_context, load_jira_context,
-    BIDI_SYNC_DESCRIPTION,
+    touch_external_updated_at, BIDI_SYNC_DESCRIPTION,
 };
 
 pub async fn sync_todo_description_to_external(
@@ -26,15 +26,18 @@ pub async fn sync_todo_description_to_external(
 
     if let (Some(repo_id), Some(iid)) = (todo.gitlab_repo_id.as_deref(), todo.gitlab_iid) {
         let (repo, connection, token) = load_gitlab_context(repo_id)?;
-        gl_client::update_description(
+        let updated_at = gl_client::update_description(
             &connection.base_url,
             &token,
+            connection.allow_insecure,
             repo.gitlab_project_id,
             iid,
             todo.gitlab_item_type.as_deref() == Some("merge_request"),
             description.as_deref(),
         )
         .await?;
+        let mut conn = db::establish_connection();
+        touch_external_updated_at(&mut conn, todo_id, updated_at.as_deref())?;
     } else if let (Some(jp_id), Some(issue_key)) = (
         todo.jira_project_id.as_deref(),
         todo.jira_issue_key.as_deref(),
@@ -45,10 +48,13 @@ pub async fn sync_todo_description_to_external(
             &connection.auth_type,
             connection.email.as_deref(),
             &token,
+            connection.allow_insecure,
             issue_key,
             description.as_deref(),
         )
         .await?;
+        let mut conn = db::establish_connection();
+        touch_external_updated_at(&mut conn, todo_id, None)?;
     }
 
     let mut conn = db::establish_connection();
@@ -66,9 +72,10 @@ pub async fn assign_external_todo_to_me(todo_id: &str) -> Result<TodoDto, AppErr
         let user_id = connection.gitlab_user_id.ok_or_else(|| {
             AppError::new("GitLab-Benutzer-ID fehlt. Bitte Verbindung in den Einstellungen neu testen.")
         })?;
-        gl_client::assign_to_user(
+        let updated_at = gl_client::assign_to_user(
             &connection.base_url,
             &token,
+            connection.allow_insecure,
             repo.gitlab_project_id,
             iid,
             todo.gitlab_item_type.as_deref() == Some("merge_request"),
@@ -85,6 +92,7 @@ pub async fn assign_external_todo_to_me(todo_id: &str) -> Result<TodoDto, AppErr
                 todos::updated_at.eq(current_utc_timestamp()),
             ))
             .execute(&mut conn)?;
+        touch_external_updated_at(&mut conn, todo_id, updated_at.as_deref())?;
         return todo_repo::get_todo_dto(&mut conn, todo_id);
     }
 
@@ -101,6 +109,7 @@ pub async fn assign_external_todo_to_me(todo_id: &str) -> Result<TodoDto, AppErr
             &connection.auth_type,
             connection.email.as_deref(),
             &token,
+            connection.allow_insecure,
             issue_key,
             account_id,
         )
@@ -114,6 +123,7 @@ pub async fn assign_external_todo_to_me(todo_id: &str) -> Result<TodoDto, AppErr
                 todos::updated_at.eq(current_utc_timestamp()),
             ))
             .execute(&mut conn)?;
+        touch_external_updated_at(&mut conn, todo_id, None)?;
         return todo_repo::get_todo_dto(&mut conn, todo_id);
     }
 

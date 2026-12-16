@@ -4,7 +4,9 @@ use uuid::Uuid;
 use crate::domains::gitlab::models::SyncResultDto;
 use crate::domains::setting::repository as setting_repo;
 use crate::domains::todo::repository as todo_repo;
-use crate::domains::todo::service::match_status_for_jira_status;
+use crate::domains::todo::service::{
+    detect_external_update_reason, match_status_for_jira_status, same_label_set_json,
+};
 use crate::error::AppError;
 use crate::schema::{jira_projects, todos};
 use super::super::models::{JiraProject, NormalizedJiraIssue};
@@ -88,6 +90,10 @@ pub fn reconcile_jira_issues(
                     external_assigned_to_me: assigned_to_me,
                     external_assignee_name: assignee_name,
                     local_completed_while_gitlab_open: false,
+                    external_updated_at: issue.updated_at.clone(),
+                    external_comment_count: issue.comment_count.max(0),
+                    has_unread_updates: false,
+                    unread_reason: None,
                     created_at: now,
                     updated_at: now,
                 };
@@ -113,6 +119,11 @@ pub fn reconcile_jira_issues(
             let target_priority = issue.priority.clone().or(existing.priority.clone());
             let target_estimated_seconds = issue.estimated_seconds.or(existing.estimated_seconds);
             let target_logged_seconds = issue.logged_seconds.max(existing.external_logged_seconds);
+            let target_external_updated_at = issue
+                .updated_at
+                .clone()
+                .or_else(|| existing.external_updated_at.clone());
+            let target_comment_count = issue.comment_count.max(0);
 
             let has_changes = existing.title != issue.summary
                 || existing.description != issue.description
@@ -124,7 +135,10 @@ pub fn reconcile_jira_issues(
                 || existing.jira_url != target_url
                 || existing.jira_state != target_state
                 || existing.jira_status_category != target_category
-                || existing.jira_labels_json != target_labels_json
+                || !same_label_set_json(
+                    existing.jira_labels_json.as_deref(),
+                    target_labels_json.as_deref(),
+                )
                 || existing.project_id != target_project_id
                 || existing.activity_id != target_activity_id
                 || existing.status_id != target_status_id
@@ -132,7 +146,25 @@ pub fn reconcile_jira_issues(
                 || existing.external_assignee_name != assignee_name
                 || existing.local_completed_while_gitlab_open != target_local_completed;
 
-            if has_changes {
+            let update_reason = detect_external_update_reason(
+                existing.external_updated_at.as_deref(),
+                target_external_updated_at.as_deref(),
+                existing.external_comment_count,
+                target_comment_count,
+                has_changes,
+                existing.unread_reason.as_deref(),
+            );
+            let (target_has_unread, target_unread_reason) = match update_reason {
+                Some(ref reason) => (true, Some(reason.clone())),
+                None => (existing.has_unread_updates, existing.unread_reason.clone()),
+            };
+            let needs_db_update = has_changes
+                || existing.external_updated_at != target_external_updated_at
+                || existing.external_comment_count != target_comment_count
+                || existing.has_unread_updates != target_has_unread
+                || existing.unread_reason != target_unread_reason;
+
+            if needs_db_update {
                 if existing.status_id != target_status_id {
                     let next_order = next_todo_sort_order(conn, &target_status_id)?;
                     diesel::update(todos::table.filter(todos::id.eq(&existing.id)))
@@ -158,6 +190,10 @@ pub fn reconcile_jira_issues(
                         todos::external_assigned_to_me.eq(assigned_to_me),
                         todos::external_assignee_name.eq(&assignee_name),
                         todos::local_completed_while_gitlab_open.eq(target_local_completed),
+                        todos::external_updated_at.eq(&target_external_updated_at),
+                        todos::external_comment_count.eq(target_comment_count),
+                        todos::has_unread_updates.eq(target_has_unread),
+                        todos::unread_reason.eq(&target_unread_reason),
                         todos::updated_at.eq(now),
                     ))
                     .execute(conn)?;
@@ -167,7 +203,7 @@ pub fn reconcile_jira_issues(
                 stats.closed_todos += 1;
             } else if counted_reopened {
                 stats.reopened_todos += 1;
-            } else if has_changes {
+            } else if has_changes || update_reason.is_some() {
                 stats.updated_todos += 1;
             }
         }

@@ -39,6 +39,15 @@
             Benötigter Scope: <code class="font-mono">read_api</code> zum Lesen oder <code class="font-mono">api</code> für Schließen, Kommentieren &amp; Label-Sync. Der Token wird im Windows-Tresor gespeichert.
           </p>
         </div>
+
+        <div class="rounded-xl border border-border/60 bg-surface-variant/25">
+          <SettingsToggleRow
+            v-model="allowInsecure"
+            compact
+            label="Unsichere Verbindungen erlauben"
+            description="Für interne/lokale Instanzen mit HTTP oder selbstsignierten Zertifikaten."
+          />
+        </div>
       </div>
 
       <!-- Connection Test -->
@@ -105,48 +114,36 @@ import { AlertCircle, CheckCircle2 } from 'lucide-vue-next'
 import BaseDialog from '../../../../core/components/BaseDialog.vue'
 import AppButton from '../../../../shared/ui/AppButton.vue'
 import AppInput from '../../../../shared/ui/AppInput.vue'
+import SettingsToggleRow from '../../../setting/components/SettingsToggleRow.vue'
 import type { GitLabConnectionDto, GitLabUserTestDto } from '../../api'
+import type { SaveGitLabConnectionPayload } from '../composables/useGitLabSettings'
 
 const props = defineProps<{
   modelValue: boolean
   connection: GitLabConnectionDto | null
-  testConnectionFn: (
-    baseUrl: string,
-    token: string
-  ) => Promise<{ ok: true; data: GitLabUserTestDto } | { ok: false; error: string }>
-  saveConnectionFn: (payload: {
-    id?: string
-    name: string
-    baseUrl: string
-    token: string | null
-  }) => Promise<{ ok: true } | { ok: false; error: string }>
+  testConnectionFn: (baseUrl: string, token: string, allowInsecure: boolean) => Promise<
+    { ok: true; data: GitLabUserTestDto } | { ok: false; error: string }
+  >
+  saveConnectionFn: (payload: SaveGitLabConnectionPayload) => Promise<{ ok: true } | { ok: false; error: string }>
 }>()
 
-const emit = defineEmits<{
-  (e: 'update:modelValue', value: boolean): void
-  (e: 'saved'): void
-}>()
+const emit = defineEmits<{ (e: 'update:modelValue', value: boolean): void; (e: 'saved'): void }>()
 
-const isOpen = computed({
-  get: () => props.modelValue,
-  set: (value: boolean) => emit('update:modelValue', value),
-})
-
+const isOpen = computed({ get: () => props.modelValue, set: (v: boolean) => emit('update:modelValue', v) })
 const isEdit = computed(() => Boolean(props.connection))
 
 const name = ref('')
 const baseUrl = ref('https://gitlab.com')
 const token = ref('')
+const allowInsecure = ref(false)
 const testing = ref(false)
 const saving = ref(false)
 const testSuccess = ref<string | null>(null)
 const errorMessage = ref<string | null>(null)
 
-const canSave = computed(() => {
-  if (!name.value.trim() || !baseUrl.value.trim()) return false
-  if (!isEdit.value && !token.value.trim()) return false
-  return true
-})
+const canSave = computed(() =>
+  Boolean(name.value.trim() && baseUrl.value.trim() && (isEdit.value || token.value.trim()))
+)
 
 watch(
   () => [props.modelValue, props.connection] as const,
@@ -155,6 +152,7 @@ watch(
     name.value = conn?.name ?? ''
     baseUrl.value = conn?.base_url ?? 'https://gitlab.com'
     token.value = ''
+    allowInsecure.value = conn?.allow_insecure ?? false
     testSuccess.value = null
     errorMessage.value = null
     testing.value = false
@@ -168,7 +166,7 @@ const handleTest = async () => {
   testSuccess.value = null
   errorMessage.value = null
 
-  const res = await props.testConnectionFn(baseUrl.value.trim(), token.value.trim())
+  const res = await props.testConnectionFn(baseUrl.value.trim(), token.value.trim(), allowInsecure.value)
   testing.value = false
 
   if (res.ok) {
@@ -190,6 +188,7 @@ const handleSave = async () => {
     name: name.value.trim(),
     baseUrl: baseUrl.value.trim(),
     token: isEdit.value ? (trimmedToken || null) : trimmedToken,
+    allowInsecure: allowInsecure.value,
   })
   saving.value = false
 

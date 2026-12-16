@@ -1,4 +1,6 @@
 import moment from 'moment';
+import * as E from 'fp-ts/Either';
+import { createPause, getActiveTimelineEntry, updatePause } from '../../api';
 import type { Pause, TimelineEntryDto } from '../../api/types';
 
 const COFFEE_BREAK_MAX_SECONDS = 15 * 60;
@@ -9,7 +11,8 @@ export interface AbsenceOptionPlan {
   mode: AbsenceDialogMode;
   effectiveDurationSeconds: number;
   isShortBreak: boolean;
-  canBookCoffeeBreak: boolean;
+  canBookPaidBreak: boolean;
+  isCoffeeBreakRecommended: boolean;
   canDowngradePaidPause: boolean;
   openPauseCountsAsWork: boolean;
 }
@@ -43,7 +46,8 @@ export const resolveAbsenceOptionPlan = (params: {
       mode: 'running',
       effectiveDurationSeconds: durationSeconds,
       isShortBreak,
-      canBookCoffeeBreak: isShortBreak,
+      canBookPaidBreak: true,
+      isCoffeeBreakRecommended: isShortBreak,
       canDowngradePaidPause: false,
       openPauseCountsAsWork: false,
     };
@@ -57,8 +61,81 @@ export const resolveAbsenceOptionPlan = (params: {
     mode: 'paused',
     effectiveDurationSeconds,
     isShortBreak,
-    canBookCoffeeBreak: isShortBreak && !openPauseCountsAsWork,
+    canBookPaidBreak: !openPauseCountsAsWork,
+    isCoffeeBreakRecommended: isShortBreak,
     canDowngradePaidPause: !isShortBreak && openPauseCountsAsWork,
     openPauseCountsAsWork,
   };
+};
+
+export const computeLiveEndTime = (params: {
+  initialEnd: Date | null;
+  openedAtMs: number;
+  nowMs: number;
+  isPaused: boolean;
+}): Date => {
+  const { initialEnd, openedAtMs, nowMs, isPaused } = params;
+  if (!initialEnd) return new Date(nowMs);
+  if (isPaused) return new Date(Math.max(initialEnd.getTime(), nowMs));
+  const extraMs = Math.max(0, nowMs - openedAtMs);
+  return new Date(initialEnd.getTime() + extraMs);
+};
+
+export const formatAbsenceTimeRange = (params: {
+  mode: AbsenceDialogMode;
+  openPause: Pause | null;
+  startTime: Date | null;
+  endTime: Date;
+  showSeconds: boolean;
+  withSuffix?: boolean;
+}): string => {
+  const { mode, openPause, startTime, endTime, showSeconds, withSuffix } = params;
+  const start =
+    mode === 'paused' && openPause
+      ? moment.utc(openPause.start_time).local()
+      : moment(startTime ?? endTime);
+  const end = moment(endTime);
+  const fmt = showSeconds ? 'HH:mm:ss' : 'HH:mm';
+  const suffix = withSuffix ? ' Uhr' : '';
+  return `${start.format(fmt)} – ${end.format(fmt)}${suffix}`;
+};
+
+export const resolveResumeAction = (overrideCountsAsWork?: boolean): string => {
+  if (overrideCountsAsWork === true) return 'resume-coffee';
+  if (overrideCountsAsWork === false) return 'resume-unpaid';
+  return 'resume';
+};
+
+export const bookDowntimeAsPause = async (
+  start: Date,
+  end: Date,
+  countsAsWork: boolean
+): Promise<void> => {
+  const activeRes = await getActiveTimelineEntry()();
+  if (!E.isRight(activeRes) || !activeRes.right) return;
+  const safeEnd = new Date(Math.max(start.getTime() + 1000, end.getTime()));
+  await createPause({
+    timeEntryId: activeRes.right.id,
+    startTime: toUtcIsoNoZ(start),
+    endTime: toUtcIsoNoZ(safeEnd),
+    countsAsWork,
+  })();
+  window.dispatchEvent(new Event('timer-updated'));
+};
+
+export const resumeOpenPause = async (
+  pause: Pause,
+  endTime: Date,
+  overrideCountsAsWork?: boolean
+): Promise<void> => {
+  const safeEnd = new Date(
+    Math.max(moment.utc(pause.start_time).valueOf() + 1000, endTime.getTime())
+  );
+  await updatePause(
+    pause.id,
+    pause.start_time,
+    toUtcIsoNoZ(safeEnd),
+    overrideCountsAsWork ?? Boolean(pause.counts_as_work)
+  )();
+  window.dispatchEvent(new Event('timer-updated'));
 };

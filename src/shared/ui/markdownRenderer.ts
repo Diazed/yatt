@@ -10,35 +10,56 @@ const escapeHtml = (raw: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
 
-const ALLOWED_IMAGE_URL_RE =
-  /^(https?:\/\/[^\s()]+|data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+|yatt-attachment:\/\/[^\s()]+)$/
+const ALLOWED_IMAGE_URL_RE = /^((https?|yatt-attachment):\/\/|\/)[^\s()]+$/
+const DATA_IMAGE_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/
+
+const isAllowedImageUrl = (src: string): boolean =>
+  ALLOWED_IMAGE_URL_RE.test(src) || DATA_IMAGE_URL_RE.test(src)
+
+const HTML_IMG_TAG_RE = /<img\b([^>]*)>/gi
+const HTML_ATTR_SRC_RE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i
+const HTML_ATTR_ALT_RE = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i
+
+const normalizeHtmlImages = (line: string): string =>
+  line.replace(HTML_IMG_TAG_RE, (fullMatch, attrs: string) => {
+    const srcMatch = HTML_ATTR_SRC_RE.exec(attrs)
+    const rawSrc = (srcMatch?.[1] ?? srcMatch?.[2] ?? '').trim().replace(/&amp;/g, '&')
+    if (!rawSrc || !isAllowedImageUrl(rawSrc)) return fullMatch
+    const altMatch = HTML_ATTR_ALT_RE.exec(attrs)
+    const rawAlt = (altMatch?.[1] ?? altMatch?.[2] ?? '').replace(/[[\]]/g, '')
+    return `![${rawAlt}](${rawSrc})`
+  })
+
+const buildImageTag = (src: string, alt: string): string =>
+  `<img src="${src}" alt="${alt}" data-image-src="${src}" class="max-h-64 rounded-lg border border-border/70 my-1.5 cursor-zoom-in object-contain bg-surface-variant/20" loading="lazy" />`
 
 const renderImageToken = (
   alt: string,
   src: string,
   options?: MarkdownRenderOptions
 ): string => {
-  if (!ALLOWED_IMAGE_URL_RE.test(src)) {
+  if (!isAllowedImageUrl(src)) {
     return `![${alt}](${src})`
   }
-  if (src.startsWith('yatt-attachment://')) {
-    const resolved = options?.resolveImageUrl?.(src)
+  if (options?.resolveImageUrl || src.startsWith('yatt-attachment://')) {
+    const resolved = options?.resolveImageUrl?.(src.replace(/&amp;/g, '&'))
     if (!resolved) {
       return '<span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-variant text-text-muted text-xs">Bild wird geladen…</span>'
     }
-    return `<img src="${escapeHtml(resolved)}" alt="${alt}" data-image-src="${src}" class="max-h-64 rounded-lg border border-border/70 my-1.5 cursor-zoom-in object-contain bg-surface-variant/20" loading="lazy" />`
+    return buildImageTag(escapeHtml(resolved), alt)
   }
-  return `<img src="${src}" alt="${alt}" data-image-src="${src}" class="max-h-64 rounded-lg border border-border/70 my-1.5 cursor-zoom-in object-contain bg-surface-variant/20" loading="lazy" />`
+  return buildImageTag(src, alt)
 }
 
 const renderInline = (line: string, options?: MarkdownRenderOptions): string => {
-  let out = escapeHtml(line)
+  let out = escapeHtml(normalizeHtmlImages(line))
   out = out.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-surface-variant font-mono text-[11px]">$1</code>')
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold">$1</strong>')
   out = out.replace(/~~([^~]+)~~/g, '<del class="opacity-70">$1</del>')
   out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
-  out = out.replace(/!\[([^[\]]*)\]\(([^\s()]+)\)/g, (_, alt: string, src: string) =>
-    renderImageToken(alt, src, options)
+  out = out.replace(
+    /!\[([^[\]]*)\]\(([^\s()]+)\)(?:\{[^{}\n]*\})?/g,
+    (_, alt: string, src: string) => renderImageToken(alt, src, options)
   )
   out = out.replace(
     /\[([^[\]]+)\]\((https?:\/\/[^\s()]+)\)/g,

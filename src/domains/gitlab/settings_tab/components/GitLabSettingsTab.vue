@@ -115,11 +115,6 @@
       </div>
     </SettingsSectionCard>
 
-    <GitLabAutoSyncCard
-      v-model:sync-interval-minutes="syncIntervalMinutes"
-      v-model:sync-on-startup="syncOnStartup"
-    />
-
     <DefaultLaneSelectCard
       title="Standard-Lanes für neue Einträge"
       description="Status-Spalte für neue GitLab-Issues und Merge Requests, sofern kein Label direkt einer Lane zugeordnet ist."
@@ -161,7 +156,6 @@ import SettingsTabHeader from '../../../setting/components/SettingsTabHeader.vue
 import SettingsSectionCard from '../../../setting/components/SettingsSectionCard.vue'
 import DefaultLaneSelectCard from '../../../setting/components/DefaultLaneSelectCard.vue'
 import BidirectionalSyncSettingsCard from '../../../setting/components/BidirectionalSyncSettingsCard.vue'
-import GitLabAutoSyncCard from './GitLabAutoSyncCard.vue'
 import GitLabConnectionCard from './GitLabConnectionCard.vue'
 import GitLabConnectionDialog from './GitLabConnectionDialog.vue'
 
@@ -172,8 +166,6 @@ const {
   syncingAll,
   syncResult,
   syncError,
-  syncIntervalMinutes,
-  syncOnStartup,
   loadConnections,
   testConnection,
   saveConnection,

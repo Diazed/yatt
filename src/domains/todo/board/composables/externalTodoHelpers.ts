@@ -1,6 +1,6 @@
 import type { TodoDto, TodoStatus } from '../../api';
 
-const isGitLabTodo = (todo: TodoDto): boolean =>
+export const isGitLabTodo = (todo: TodoDto): boolean =>
   todo.gitlab_issue_id !== null && todo.gitlab_iid !== null;
 
 export const isGitLabMr = (todo: TodoDto): boolean =>
@@ -21,6 +21,13 @@ export const isOpenExternally = (todo: TodoDto): boolean => {
 export const getExternalKey = (todo: TodoDto): string => {
   if (isGitLabMr(todo)) return `!${todo.gitlab_iid}`;
   if (isGitLabTodo(todo)) return `#${todo.gitlab_iid}`;
+  if (isJiraTodo(todo)) return todo.jira_issue_key ?? '';
+  return '';
+};
+
+export const getExternalFullKey = (todo: TodoDto): string => {
+  const key = getExternalKey(todo);
+  if (isGitLabTodo(todo)) return todo.gitlab_repo_path ? `${todo.gitlab_repo_path}${key}` : key;
   if (isJiraTodo(todo)) return todo.jira_issue_key ?? '';
   return '';
 };
@@ -50,6 +57,19 @@ export const isWaitingForOthers = (todo: TodoDto): boolean =>
   isExternalTodo(todo) &&
   !todo.external_assigned_to_me &&
   todo.status_system_role !== 'done';
+
+export const formatExternalDate = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+};
 
 export interface ColumnMappingOptions {
   gitlabLabels: string[];

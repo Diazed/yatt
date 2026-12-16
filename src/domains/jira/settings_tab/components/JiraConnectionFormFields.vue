@@ -36,18 +36,28 @@
         Wird sicher im Windows-Tresor gespeichert.
       </p>
     </div>
+    <div class="rounded-xl border border-border/60 bg-surface-variant/25">
+      <SettingsToggleRow
+        v-model="allowInsecure"
+        compact
+        label="Unsichere Verbindungen erlauben"
+        description="Für interne/lokale Instanzen mit HTTP oder selbstsignierten Zertifikaten."
+      />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import AppInput from '../../../../shared/ui/AppInput.vue'
 import AppSelect from '../../../../shared/ui/AppSelect.vue'
+import SettingsToggleRow from '../../../setting/components/SettingsToggleRow.vue'
 import type { JiraAuthType } from '../../api'
 
 const authType = defineModel<JiraAuthType>('authType', { required: true })
 const baseUrl = defineModel<string>('baseUrl', { required: true })
 const email = defineModel<string>('email', { required: true })
 const token = defineModel<string>('token', { required: true })
+const allowInsecure = defineModel<boolean>('allowInsecure', { required: true })
 
 defineProps<{
   isEdit: boolean

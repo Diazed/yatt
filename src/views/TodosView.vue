@@ -9,14 +9,19 @@
         v-model:search-query="searchQuery"
         v-model:project-filter="projectFilter"
         v-model:priority-filter="priorityFilter"
-        v-model:show-done="showDone"
         v-model:editing-columns="editingColumns"
         :view-mode="viewMode"
         :has-git-lab-configured="hasGitLabConfigured"
         :syncing-git-lab="syncingGitLab"
         :projects="projects"
+        :statuses="sortedStatuses"
+        :hidden-status-ids="hiddenStatusIds"
+        :counts-by-status="countsByStatus"
         :completed-today-count="completedTodayCount"
         @update:view-mode="setViewMode"
+        @toggle-status="toggleStatus"
+        @show-all-statuses="showAll"
+        @show-only-open-statuses="showOnlyOpen"
         @quick-add="submitQuickAdd"
         @sync-gitlab="syncGitLab"
         @open-create="openCreateDialog(null)"
@@ -48,6 +53,7 @@
         @stop-timer="stopTimer"
         @complete-todo="completeTodo"
         @assign-to-me="assignTodoToMe"
+        @mark-read="markTodoAsRead"
         @delete-todo="removeTodo"
         @create-column="createColumn"
         @update-column-config="updateColumnConfig"
@@ -63,14 +69,16 @@
         <TodoListTable
           :todos="filteredTodos"
           :statuses="sortedStatuses"
-          :show-done="showDone"
+          :hidden-status-ids="hiddenStatusIds"
           @open-todo="openEditDialog"
           @move-todo="moveTodoToStatus"
           @start-timer="startTimerForTodo"
           @stop-timer="stopTimer"
           @complete-todo="completeTodo"
           @assign-to-me="assignTodoToMe"
+          @mark-read="markTodoAsRead"
           @delete-todo="removeTodo"
+          @show-all-statuses="showAll"
         />
       </div>
     </div>
@@ -114,6 +122,7 @@ import TodoDetailDialog from '../domains/todo/detail_dialog/components/TodoDetai
 import TodoActivityPickerDialog from '../domains/todo/activity_picker/components/TodoActivityPickerDialog.vue';
 import ExternalCompleteDialog from '../domains/todo/components/ExternalCompleteDialog.vue';
 import { useTodoBoard } from '../domains/todo/board/composables/useTodoBoard';
+import { useTodoListStatusFilter } from '../domains/todo/list/composables/useTodoListStatusFilter';
 import { filterCompletedToday } from '../domains/todo/dashboard_widget/composables/dashboardTodoHelpers';
 import type { TodoDto } from '../domains/todo/api';
 
@@ -133,42 +142,17 @@ const setViewMode = (mode: ViewMode) => {
 };
 
 const {
-  sortedStatuses,
-  columnMappingOptions,
-  loadExternalMappingOptions,
-  todos,
-  filteredTodos,
-  projects,
-  activities,
-  loading,
-  hasGitLabConfigured,
-  syncingGitLab,
-  syncSummary,
-  errorMessage,
-  searchQuery,
-  projectFilter,
-  priorityFilter,
-  showDone,
-  activityPickerOpen,
-  activityPickerTodo,
-  externalCompleteOpen,
-  externalCompleteTodoTarget,
-  handleExternalCompleted,
-  reloadTodos,
-  quickAddTodo,
-  moveTodoToStatus,
-  completeTodo,
-  startTimerForTodo,
-  stopTimer,
-  removeTodo,
-  assignTodoToMe,
-  createColumn,
-  updateColumnConfig,
-  moveColumn,
-  reorderColumns,
-  removeColumn,
-  syncGitLab,
+  sortedStatuses, columnMappingOptions, loadExternalMappingOptions, todos, filteredTodos,
+  projects, activities, loading, hasGitLabConfigured, syncingGitLab, syncSummary, errorMessage,
+  searchQuery, projectFilter, priorityFilter, activityPickerOpen, activityPickerTodo,
+  externalCompleteOpen, externalCompleteTodoTarget, handleExternalCompleted, reloadTodos,
+  quickAddTodo, moveTodoToStatus, completeTodo, startTimerForTodo, stopTimer, removeTodo,
+  assignTodoToMe, markTodoAsRead, createColumn, updateColumnConfig, moveColumn,
+  reorderColumns, removeColumn, syncGitLab,
 } = useTodoBoard();
+
+const { hiddenStatusIds, countsByStatus, toggleStatus, showAll, showOnlyOpen } =
+  useTodoListStatusFilter(sortedStatuses, filteredTodos);
 
 watch(editingColumns, (active) => {
   if (active) void loadExternalMappingOptions();

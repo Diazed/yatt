@@ -1,3 +1,4 @@
+use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use crate::db;
 use crate::domains::gitlab::client as gl_client;
@@ -5,8 +6,10 @@ use crate::domains::jira::client as jira_client;
 use crate::domains::todo::models::Todo;
 use crate::domains::todo::repository as todo_repo;
 use crate::error::AppError;
+use crate::schema::todos;
 use super::{
-    is_bidi_enabled_for_todo, load_gitlab_context, load_jira_context, BIDI_ALLOW_COMMENTS,
+    is_bidi_enabled_for_todo, load_gitlab_context, load_jira_context,
+    resolve_outbound_external_updated_at, BIDI_ALLOW_COMMENTS,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,6 +33,7 @@ pub(super) async fn post_comment_for_todo(
             gl_client::add_merge_request_note(
                 &connection.base_url,
                 &token,
+                connection.allow_insecure,
                 repo.gitlab_project_id,
                 iid,
                 comment,
@@ -40,6 +44,7 @@ pub(super) async fn post_comment_for_todo(
             gl_client::add_issue_note(
                 &connection.base_url,
                 &token,
+                connection.allow_insecure,
                 repo.gitlab_project_id,
                 iid,
                 comment,
@@ -60,6 +65,7 @@ pub(super) async fn post_comment_for_todo(
             &connection.auth_type,
             connection.email.as_deref(),
             &token,
+            connection.allow_insecure,
             issue_key,
             comment,
         )
@@ -70,6 +76,18 @@ pub(super) async fn post_comment_for_todo(
     Err(AppError::new(
         "Dieses Todo ist weder mit GitLab noch mit Jira verknüpft.",
     ))
+}
+
+fn sync_comment_count_and_mark_read(todo_id: &str, count: usize) -> Result<(), AppError> {
+    let mut conn = db::establish_connection();
+    diesel::update(todos::table.filter(todos::id.eq(todo_id)))
+        .set((
+            todos::external_comment_count.eq(count as i32),
+            todos::has_unread_updates.eq(false),
+            todos::unread_reason.eq(None::<String>),
+        ))
+        .execute(&mut conn)?;
+    Ok(())
 }
 
 pub async fn get_external_comments(todo_id: &str) -> Result<Vec<ExternalCommentDto>, AppError> {
@@ -84,6 +102,7 @@ pub async fn get_external_comments(todo_id: &str) -> Result<Vec<ExternalCommentD
             gl_client::fetch_merge_request_notes(
                 &connection.base_url,
                 &token,
+                connection.allow_insecure,
                 repo.gitlab_project_id,
                 iid,
             )
@@ -92,12 +111,13 @@ pub async fn get_external_comments(todo_id: &str) -> Result<Vec<ExternalCommentD
             gl_client::fetch_issue_notes(
                 &connection.base_url,
                 &token,
+                connection.allow_insecure,
                 repo.gitlab_project_id,
                 iid,
             )
             .await?
         };
-        return Ok(notes
+        let result: Vec<ExternalCommentDto> = notes
             .into_iter()
             .map(|n| {
                 let author_name = n
@@ -116,7 +136,9 @@ pub async fn get_external_comments(todo_id: &str) -> Result<Vec<ExternalCommentD
                     internal: n.internal || n.confidential,
                 }
             })
-            .collect());
+            .collect();
+        sync_comment_count_and_mark_read(todo_id, result.len())?;
+        return Ok(result);
     }
 
     if let (Some(jp_id), Some(issue_key)) = (
@@ -129,10 +151,11 @@ pub async fn get_external_comments(todo_id: &str) -> Result<Vec<ExternalCommentD
             &connection.auth_type,
             connection.email.as_deref(),
             &token,
+            connection.allow_insecure,
             issue_key,
         )
         .await?;
-        return Ok(comments
+        let result: Vec<ExternalCommentDto> = comments
             .into_iter()
             .map(|c| ExternalCommentDto {
                 id: c.id,
@@ -142,7 +165,9 @@ pub async fn get_external_comments(todo_id: &str) -> Result<Vec<ExternalCommentD
                 updated_at: c.updated_at,
                 internal: false,
             })
-            .collect());
+            .collect();
+        sync_comment_count_and_mark_read(todo_id, result.len())?;
+        return Ok(result);
     }
 
     Ok(Vec::new())
@@ -167,5 +192,19 @@ pub async fn add_external_comment(
             "Das Senden von Kommentaren ist in den Einstellungen deaktiviert.",
         ));
     }
-    post_comment_for_todo(&todo, trimmed, internal).await
+    let effective_internal = if todo.gitlab_confidential {
+        false
+    } else {
+        internal
+    };
+    post_comment_for_todo(&todo, trimmed, effective_internal).await?;
+
+    let mut conn = db::establish_connection();
+    diesel::update(todos::table.filter(todos::id.eq(todo_id)))
+        .set((
+            todos::external_comment_count.eq(todos::external_comment_count + 1),
+            todos::external_updated_at.eq(Some(resolve_outbound_external_updated_at(None))),
+        ))
+        .execute(&mut conn)?;
+    Ok(())
 }

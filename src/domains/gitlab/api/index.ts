@@ -8,6 +8,7 @@ export interface GitLabConnectionDto {
   username: string | null
   gitlab_user_id: number | null
   has_token: boolean
+  allow_insecure: boolean
   created_at: string
 }
 
@@ -59,33 +60,40 @@ export const getGitLabConnections = (): TE.TaskEither<
 
 export const testGitLabConnection = (
   baseUrl: string,
-  token: string
+  token: string,
+  allowInsecure = false
 ): TE.TaskEither<AppError, GitLabUserTestDto> =>
-  invokeTask<GitLabUserTestDto>('test_gitlab_connection', { baseUrl, token })
+  invokeTask<GitLabUserTestDto>('test_gitlab_connection', { baseUrl, token, allowInsecure })
 
 export const createGitLabConnection = (
   name: string,
   baseUrl: string,
-  token: string
+  token: string,
+  allowInsecure = false
 ): TE.TaskEither<AppError, GitLabConnectionDto> =>
   invokeTask<GitLabConnectionDto>('create_gitlab_connection', {
     name,
     baseUrl,
     token,
+    allowInsecure,
   })
 
+/* eslint-disable max-params */
 export const updateGitLabConnection = (
   id: string,
   name: string,
   baseUrl: string,
-  token: string | null = null
+  token: string | null = null,
+  allowInsecure = false
 ): TE.TaskEither<AppError, GitLabConnectionDto> =>
   invokeTask<GitLabConnectionDto>('update_gitlab_connection', {
     id,
     name,
     baseUrl,
     token,
+    allowInsecure,
   })
+/* eslint-enable max-params */
 
 export const deleteGitLabConnection = (
   id: string

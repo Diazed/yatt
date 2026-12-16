@@ -58,7 +58,8 @@
 
     <DatePickerContent
       :side-offset="6"
-      class="z-50 rounded-xl border border-border bg-surface p-3 text-text-main shadow-xl outline-none"
+      class="rounded-xl border border-border bg-surface p-3 text-text-main shadow-xl outline-none"
+      :class="portalZClass"
     >
       <DatePickerCalendar v-slot="{ weekDays, grid }">
         <DatePickerHeader class="flex items-center justify-between mb-2">
@@ -142,6 +143,9 @@ import {
   DatePickerTrigger,
 } from 'reka-ui';
 import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-vue-next';
+import { usePortalLayerZClass } from './dialogLayerContext';
+
+const portalZClass = usePortalLayerZClass('z-50');
 
 const props = withDefaults(
   defineProps<{

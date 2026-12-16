@@ -39,10 +39,12 @@ fn jira_connection_and_project_crud_duplicate_detection_dto_enrichment_and_casca
         account_id: Some("acc-123".to_string()),
         display_name: Some("Bob".to_string()),
         created_at: now,
+        allow_insecure: false,
     };
     let inserted = insert_connection(&mut conn, &connection).expect("insert jira connection");
     assert_eq!(inserted.id, "jira-conn-1");
     assert_eq!(inserted.name, "Company Jira");
+    assert!(!inserted.allow_insecure);
 
     let updated = update_connection(
         &mut conn,
@@ -54,6 +56,7 @@ fn jira_connection_and_project_crud_duplicate_detection_dto_enrichment_and_casca
             email: Some("bob.internal@example.com"),
             account_id: Some("acc-456"),
             display_name: Some("Bob Builder"),
+            allow_insecure: true,
         },
     )
     .expect("update jira connection");
@@ -63,9 +66,11 @@ fn jira_connection_and_project_crud_duplicate_detection_dto_enrichment_and_casca
     assert_eq!(updated.email.as_deref(), Some("bob.internal@example.com"));
     assert_eq!(updated.account_id.as_deref(), Some("acc-456"));
     assert_eq!(updated.display_name.as_deref(), Some("Bob Builder"));
+    assert!(updated.allow_insecure);
 
     let fetched = get_connection_by_id(&mut conn, "jira-conn-1").expect("fetch jira connection");
     assert_eq!(fetched.name, "Company Jira Server");
+    assert!(fetched.allow_insecure);
     assert_eq!(get_connections(&mut conn).expect("list jira connections").len(), 1);
 
     let missing_err = get_connection_by_id(&mut conn, "missing-jira-conn")
@@ -156,6 +161,11 @@ fn jira_connection_and_project_crud_duplicate_detection_dto_enrichment_and_casca
         external_assignee_name: Some("Bob Builder".to_string()),
         estimated_seconds: None,
         external_logged_seconds: 0,
+        external_updated_at: None,
+        external_comment_count: 0,
+        has_unread_updates: false,
+        unread_reason: None,
+        gitlab_confidential: false,
     };
     diesel::insert_into(todos::table)
         .values(&todo)

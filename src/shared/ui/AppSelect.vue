@@ -39,7 +39,8 @@
         <SelectContent
           position="popper"
           :side-offset="4"
-          class="z-[60] min-w-[var(--reka-select-trigger-width)] max-h-64 overflow-hidden rounded-xl border border-border bg-surface text-text-main shadow-lg"
+          class="min-w-[var(--reka-select-trigger-width)] max-h-64 overflow-hidden rounded-xl border border-border bg-surface text-text-main shadow-lg"
+          :class="portalZClass"
         >
           <SelectViewport class="p-1">
             <SelectItem
@@ -89,6 +90,9 @@ import {
   SelectViewport,
 } from 'reka-ui';
 import { Check, ChevronDown } from 'lucide-vue-next';
+import { usePortalLayerZClass } from './dialogLayerContext';
+
+const portalZClass = usePortalLayerZClass('z-[60]');
 
 export interface AppSelectOption {
   value: string;

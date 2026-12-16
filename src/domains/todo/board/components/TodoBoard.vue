@@ -29,6 +29,7 @@
       @stop-timer="$emit('stop-timer', $event)"
       @complete-todo="$emit('complete-todo', $event)"
       @assign-to-me="$emit('assign-to-me', $event)"
+      @mark-read="$emit('mark-read', $event)"
       @delete-todo="confirmRemove"
       @move-column="(id, dir) => $emit('move-column', id, dir)"
       @delete-column="$emit('delete-column', $event)"
@@ -134,6 +135,7 @@ const emit = defineEmits<{
   (e: 'stop-timer', todo: TodoDto): void;
   (e: 'complete-todo', todo: TodoDto): void;
   (e: 'assign-to-me', todo: TodoDto): void;
+  (e: 'mark-read', todo: TodoDto): void;
   (e: 'delete-todo', todoId: string): void;
   (e: 'create-column', name: string, color: string | null): void;
   (e: 'update-column-config', payload: ColumnConfigSavePayload): void;

@@ -5,7 +5,7 @@ use url::Url;
 use crate::error::AppError;
 
 pub(super) const REQUEST_TIMEOUT_SECS: u64 = 20;
-pub(super) const PRIVATE_TOKEN_HEADER: &str = "PRIVATE-TOKEN";
+pub(crate) const PRIVATE_TOKEN_HEADER: &str = "PRIVATE-TOKEN";
 pub(super) const MAX_ISSUE_PAGES: usize = 5;
 pub(super) const ISSUES_PER_PAGE: usize = 100;
 pub(super) const IID_CHUNK_SIZE: usize = 50;
@@ -43,6 +43,18 @@ pub fn normalize_base_url(base_url: &str) -> Result<String, AppError> {
     Ok(cleaned)
 }
 
+pub(crate) fn validate_url_security(
+    normalized_url: &str,
+    allow_insecure: bool,
+) -> Result<(), AppError> {
+    if !allow_insecure && normalized_url.to_ascii_lowercase().starts_with("http://") {
+        return Err(AppError::new(
+            "Unsichere HTTP-Verbindungen sind nicht erlaubt. Verwende https:// oder aktiviere 'Unsichere Verbindungen erlauben'.",
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn validate_token(token: &str) -> Result<&str, AppError> {
     let trimmed = token.trim();
     if trimmed.is_empty() {
@@ -53,19 +65,41 @@ pub(super) fn validate_token(token: &str) -> Result<&str, AppError> {
     Ok(trimmed)
 }
 
-pub(super) fn build_http_client() -> Result<Client, AppError> {
-    Client::builder()
+pub(crate) fn build_http_client_with_redirect(
+    allow_insecure: bool,
+    redirect_policy: reqwest::redirect::Policy,
+) -> Result<Client, AppError> {
+    let mut builder = Client::builder()
         .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
-        .build()
-        .map_err(|err| {
-            AppError::new(&format!(
-                "HTTP-Client konnte nicht initialisiert werden: {}",
-                err
-            ))
-        })
+        .redirect(redirect_policy);
+    if allow_insecure {
+        builder = builder.danger_accept_invalid_certs(true);
+    }
+    builder.build().map_err(|err| {
+        AppError::new(&format!(
+            "HTTP-Client konnte nicht initialisiert werden: {}",
+            err
+        ))
+    })
 }
 
-pub(super) fn map_network_error(err: reqwest::Error) -> AppError {
+pub(super) fn build_http_client(allow_insecure: bool) -> Result<Client, AppError> {
+    build_http_client_with_redirect(allow_insecure, reqwest::redirect::Policy::default())
+}
+
+pub(super) fn prepare_request<'a>(
+    base_url: &str,
+    token: &'a str,
+    allow_insecure: bool,
+) -> Result<(String, &'a str, Client), AppError> {
+    let normalized_url = normalize_base_url(base_url)?;
+    validate_url_security(&normalized_url, allow_insecure)?;
+    let clean_token = validate_token(token)?;
+    let client = build_http_client(allow_insecure)?;
+    Ok((normalized_url, clean_token, client))
+}
+
+pub(crate) fn map_network_error(err: reqwest::Error) -> AppError {
     if err.is_timeout() {
         return AppError::new(
             "Zeitüberschreitung bei der Verbindung zum GitLab-Server. Bitte prüfe die Erreichbarkeit.",

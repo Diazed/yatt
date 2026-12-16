@@ -1,12 +1,14 @@
 use diesel::prelude::*;
+use crate::domains::tag::models::Tag;
 use crate::domains::todo::models::Todo;
 use crate::domains::todo::repository;
 use crate::domains::todo::service::{
     add_todo_checklist_item_on_conn, create_todo_on_conn, delete_todo_checklist_item_on_conn,
-    delete_todo_on_conn, get_todo_on_conn, get_todos_on_conn, move_todo_on_conn,
-    update_todo_checklist_item_on_conn,
+    delete_todo_on_conn, detect_external_update_reason, get_todo_on_conn, get_todos_on_conn,
+    mark_todo_read_on_conn, move_todo_on_conn, parse_external_timestamp_utc, same_label_set_json,
+    update_todo_checklist_item_on_conn, update_todo_tags_on_conn,
 };
-use crate::schema::todos;
+use crate::schema::{tags, todos};
 
 use super::{seed_project_and_activity, setup_in_memory_db};
 
@@ -139,4 +141,220 @@ fn move_todo_reorders_within_same_column_and_updates_gitlab_local_done_flag_acro
         move_todo_on_conn(&mut conn, t2.id.clone(), todo_status.id.clone(), 1).unwrap();
     assert_eq!(moved_back.status_id, todo_status.id);
     assert!(!moved_back.local_completed_while_gitlab_open);
+}
+
+#[test]
+fn detect_external_update_reason_handles_comments_updates_and_initial_baseline() {
+    assert_eq!(
+        detect_external_update_reason(
+            None,
+            Some("2026-12-16T10:00:00Z"),
+            0,
+            0,
+            false,
+            None,
+        ),
+        None
+    );
+
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T10:00:00Z"),
+            2,
+            2,
+            false,
+            None,
+        ),
+        None
+    );
+
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T10:05:00Z"),
+            2,
+            3,
+            false,
+            None,
+        ),
+        Some("Neuer Kommentar".to_string())
+    );
+
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T11:00:00Z"),
+            2,
+            2,
+            false,
+            None,
+        ),
+        Some("Ticket aktualisiert".to_string())
+    );
+
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T10:00:00Z"),
+            2,
+            2,
+            true,
+            None,
+        ),
+        Some("Ticket aktualisiert".to_string())
+    );
+
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T11:00:00Z"),
+            2,
+            2,
+            true,
+            Some("Neuer Kommentar"),
+        ),
+        Some("Neuer Kommentar".to_string())
+    );
+
+    // Timezone-equivalent timestamps (Z vs +0100 / Jira +0000) must not trigger an update
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T11:00:00+0100"),
+            2,
+            2,
+            false,
+            None,
+        ),
+        None
+    );
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00.250+0000"),
+            Some("2026-12-16T10:00:00Z"),
+            2,
+            2,
+            false,
+            None,
+        ),
+        None
+    );
+    assert!(parse_external_timestamp_utc("2026-12-16T10:00:00.250+0000").is_some());
+
+    // Minor clock skew (+2s <= 5s) must not trigger an update
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T10:00:02Z"),
+            2,
+            2,
+            false,
+            None,
+        ),
+        None
+    );
+
+    // Real advance (+10s > 5s) must trigger an update
+    assert_eq!(
+        detect_external_update_reason(
+            Some("2026-12-16T10:00:00Z"),
+            Some("2026-12-16T10:00:10Z"),
+            2,
+            2,
+            false,
+            None,
+        ),
+        Some("Ticket aktualisiert".to_string())
+    );
+
+    assert!(same_label_set_json(None, None));
+    assert!(same_label_set_json(None, Some("[]")));
+    assert!(same_label_set_json(
+        Some(r#"["b","a"]"#),
+        Some(r#"["a","b"]"#)
+    ));
+    assert!(!same_label_set_json(
+        Some(r#"["a"]"#),
+        Some(r#"["b"]"#)
+    ));
+    assert!(!same_label_set_json(
+        Some(r#"["a","a"]"#),
+        Some(r#"["a"]"#)
+    ));
+}
+
+#[test]
+fn mark_todo_read_and_update_todo_tags_on_conn() {
+    let mut conn = setup_in_memory_db();
+    seed_project_and_activity(&mut conn);
+
+    diesel::insert_into(tags::table)
+        .values(&Tag {
+            id: "tag-vue".to_string(),
+            name: "Vue".to_string(),
+            color: Some("#10b981".to_string()),
+        })
+        .execute(&mut conn)
+        .unwrap();
+
+    let created = create_todo_on_conn(
+        &mut conn,
+        "External Ticket".to_string(),
+        None,
+        Some("proj-1".to_string()),
+        Some("act-1".to_string()),
+        None,
+        None,
+        None,
+        None,
+        Some(vec!["tag-rust".to_string()]),
+        None,
+    )
+    .unwrap();
+    assert!(!created.has_unread_updates);
+    assert_eq!(created.unread_reason, None);
+    assert_eq!(created.external_comment_count, 0);
+    assert_eq!(created.tags.len(), 1);
+    assert_eq!(created.tags[0].id, "tag-rust");
+
+    diesel::update(todos::table.filter(todos::id.eq(&created.id)))
+        .set((
+            todos::external_updated_at.eq(Some("2026-12-16T12:00:00Z")),
+            todos::external_comment_count.eq(3),
+            todos::has_unread_updates.eq(true),
+            todos::unread_reason.eq(Some("Neuer Kommentar")),
+        ))
+        .execute(&mut conn)
+        .unwrap();
+
+    let unread = get_todo_on_conn(&mut conn, created.id.clone()).unwrap();
+    assert!(unread.has_unread_updates);
+    assert_eq!(unread.unread_reason.as_deref(), Some("Neuer Kommentar"));
+    assert_eq!(unread.external_comment_count, 3);
+    assert_eq!(
+        unread.external_updated_at.as_deref(),
+        Some("2026-12-16T12:00:00Z")
+    );
+
+    let read = mark_todo_read_on_conn(&mut conn, &created.id).unwrap();
+    assert!(!read.has_unread_updates);
+    assert_eq!(read.unread_reason, None);
+    assert_eq!(read.external_comment_count, 3);
+    assert_eq!(
+        read.external_updated_at.as_deref(),
+        Some("2026-12-16T12:00:00Z")
+    );
+
+    let retagged = update_todo_tags_on_conn(
+        &mut conn,
+        &created.id,
+        vec!["tag-vue".to_string(), "tag-vue".to_string()],
+    )
+    .unwrap();
+    assert_eq!(retagged.tags.len(), 1);
+    assert_eq!(retagged.tags[0].id, "tag-vue");
+
+    assert!(mark_todo_read_on_conn(&mut conn, "non-existent").is_err());
+    assert!(update_todo_tags_on_conn(&mut conn, "non-existent", vec![]).is_err());
 }

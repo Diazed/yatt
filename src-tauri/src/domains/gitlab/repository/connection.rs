@@ -45,6 +45,7 @@ pub fn update_connection(
     base_url: &str,
     username: Option<&str>,
     gitlab_user_id: Option<i32>,
+    allow_insecure: bool,
 ) -> Result<GitLabConnection, AppError> {
     diesel::update(gitlab_connections::table.filter(gitlab_connections::id.eq(id)))
         .set((
@@ -52,6 +53,7 @@ pub fn update_connection(
             gitlab_connections::base_url.eq(base_url),
             gitlab_connections::username.eq(username),
             gitlab_connections::gitlab_user_id.eq(gitlab_user_id),
+            gitlab_connections::allow_insecure.eq(allow_insecure),
         ))
         .returning(GitLabConnection::as_returning())
         .get_result(conn)

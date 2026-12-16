@@ -3,8 +3,7 @@ use serde_json::json;
 use crate::error::AppError;
 use super::super::models::JiraApiTransition;
 use super::http::{
-    api_prefix, apply_auth, build_http_client, check_status, map_network_error, normalize_base_url,
-    parse_json_response, validate_credentials,
+    api_prefix, apply_auth, check_status, map_network_error, parse_json_response, prepare_request,
 };
 
 #[derive(Debug, Deserialize)]
@@ -18,11 +17,11 @@ pub async fn get_transitions(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
 ) -> Result<Vec<JiraApiTransition>, AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     let endpoint = format!(
         "{}{}/issue/{}/transitions",
@@ -42,12 +41,12 @@ pub async fn transition_issue(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     issue_key: &str,
     transition_id: &str,
 ) -> Result<(), AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     let endpoint = format!(
         "{}{}/issue/{}/transitions",

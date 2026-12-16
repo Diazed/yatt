@@ -24,6 +24,7 @@ pub async fn sync_single_repo(repo_id: &str) -> Result<SyncResultDto, AppError> 
     let open_issues = client::fetch_open_issues(
         &connection.base_url,
         &token,
+        connection.allow_insecure,
         repo.gitlab_project_id,
         &repo.path_with_namespace,
         &repo.sync_scope,
@@ -46,6 +47,7 @@ pub async fn sync_single_repo(repo_id: &str) -> Result<SyncResultDto, AppError> 
         client::fetch_issues_by_iids(
             &connection.base_url,
             &token,
+            connection.allow_insecure,
             repo.gitlab_project_id,
             &disappeared_iids,
         )
@@ -56,6 +58,7 @@ pub async fn sync_single_repo(repo_id: &str) -> Result<SyncResultDto, AppError> 
         let fetched_mrs = client::fetch_open_merge_requests(
             &connection.base_url,
             &token,
+            connection.allow_insecure,
             repo.gitlab_project_id,
             &repo.mr_sync_scope,
             connection.gitlab_user_id,
@@ -77,6 +80,7 @@ pub async fn sync_single_repo(repo_id: &str) -> Result<SyncResultDto, AppError> 
             client::fetch_merge_requests_by_iids(
                 &connection.base_url,
                 &token,
+                connection.allow_insecure,
                 repo.gitlab_project_id,
                 &disappeared_mr_iids,
             )

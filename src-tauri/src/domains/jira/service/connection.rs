@@ -19,6 +19,7 @@ fn to_connection_dto(c: JiraConnection) -> JiraConnectionDto {
         display_name: c.display_name,
         has_token,
         created_at: c.created_at,
+        allow_insecure: c.allow_insecure,
     }
 }
 
@@ -50,11 +51,18 @@ pub async fn test_jira_connection(
     auth_type: String,
     email: Option<String>,
     token: String,
+    allow_insecure: bool,
 ) -> Result<JiraUserTestDto, AppError> {
     let validated_auth = validate_auth_type(&auth_type)?;
     let clean_email = normalize_optional_text(email);
-    let api_user =
-        client::verify_user(&base_url, &validated_auth, clean_email.as_deref(), &token).await?;
+    let api_user = client::verify_user(
+        &base_url,
+        &validated_auth,
+        clean_email.as_deref(),
+        &token,
+        allow_insecure,
+    )
+    .await?;
     Ok(JiraUserTestDto {
         account_id: api_user.effective_id().unwrap_or_default(),
         display_name: api_user.display_name,
@@ -68,6 +76,7 @@ pub async fn create_jira_connection(
     auth_type: String,
     email: Option<String>,
     token: String,
+    allow_insecure: bool,
 ) -> Result<JiraConnectionDto, AppError> {
     let trimmed_name = name.trim();
     if trimmed_name.is_empty() {
@@ -86,6 +95,7 @@ pub async fn create_jira_connection(
         &validated_auth,
         clean_email.as_deref(),
         trimmed_token,
+        allow_insecure,
     )
     .await?;
 
@@ -102,6 +112,7 @@ pub async fn create_jira_connection(
         account_id: api_user.effective_id(),
         display_name: api_user.display_name,
         created_at,
+        allow_insecure,
     };
 
     let mut conn = db::establish_connection();
@@ -116,6 +127,7 @@ pub async fn create_jira_connection(
             display_name: saved.display_name,
             has_token: true,
             created_at: saved.created_at,
+            allow_insecure: saved.allow_insecure,
         }),
         Err(err) => {
             let _ = keyring_store::delete_token(&id);
@@ -131,6 +143,7 @@ pub async fn update_jira_connection(
     auth_type: String,
     email: Option<String>,
     token: Option<String>,
+    allow_insecure: bool,
 ) -> Result<JiraConnectionDto, AppError> {
     let trimmed_name = name.trim();
     if trimmed_name.is_empty() {
@@ -150,9 +163,14 @@ pub async fn update_jira_connection(
 
     let new_token = token.as_deref().map(str::trim).filter(|s| !s.is_empty());
     let api_user = if let Some(tok) = new_token {
-        let user =
-            client::verify_user(&normalized_url, &validated_auth, clean_email.as_deref(), tok)
-                .await?;
+        let user = client::verify_user(
+            &normalized_url,
+            &validated_auth,
+            clean_email.as_deref(),
+            tok,
+            allow_insecure,
+        )
+        .await?;
         keyring_store::save_token(&id, tok)?;
         user
     } else {
@@ -162,6 +180,7 @@ pub async fn update_jira_connection(
             &validated_auth,
             clean_email.as_deref(),
             &existing_tok,
+            allow_insecure,
         )
         .await?
     };
@@ -177,6 +196,7 @@ pub async fn update_jira_connection(
             email: clean_email.as_deref(),
             account_id: api_user.effective_id().as_deref(),
             display_name: api_user.display_name.as_deref(),
+            allow_insecure,
         },
     )?;
 
@@ -204,6 +224,7 @@ pub async fn search_jira_remote_projects(
         &connection.auth_type,
         connection.email.as_deref(),
         &token,
+        connection.allow_insecure,
         search.as_deref(),
     )
     .await

@@ -2,7 +2,9 @@ use std::collections::HashSet;
 use diesel::prelude::*;
 use uuid::Uuid;
 use crate::domains::todo::repository as todo_repo;
-use crate::domains::todo::service::match_status_for_gitlab_labels;
+use crate::domains::todo::service::{
+    detect_external_update_reason, match_status_for_gitlab_labels, same_label_set_json,
+};
 use crate::error::AppError;
 use crate::schema::{gitlab_repos, todos};
 use super::super::models::{GitLabApiIssue, GitLabApiMergeRequest, GitLabRepo, SyncResultDto};
@@ -30,6 +32,9 @@ pub(super) struct ReconcileItem<'a> {
     pub item_type: &'a str,
     pub assigned_to_me: bool,
     pub assignee_name: Option<String>,
+    pub external_updated_at: Option<&'a str>,
+    pub external_comment_count: i32,
+    pub gitlab_confidential: bool,
     pub allow_create: bool,
 }
 
@@ -98,6 +103,11 @@ fn reconcile_items(
                     external_assigned_to_me: item.assigned_to_me,
                     external_assignee_name: item.assignee_name,
                     local_completed_while_gitlab_open: false,
+                    external_updated_at: item.external_updated_at.map(str::to_string),
+                    external_comment_count: item.external_comment_count,
+                    has_unread_updates: false,
+                    unread_reason: None,
+                    gitlab_confidential: item.gitlab_confidential,
                     created_at: now,
                     updated_at: now,
                 };
@@ -125,6 +135,11 @@ fn reconcile_items(
                 extract_gitlab_priority_from_labels(item.labels).or(existing.priority.clone());
             let target_estimated_seconds = item.estimated_seconds.or(existing.estimated_seconds);
             let target_logged_seconds = item.logged_seconds.max(existing.external_logged_seconds);
+            let target_external_updated_at = item
+                .external_updated_at
+                .map(str::to_string)
+                .or_else(|| existing.external_updated_at.clone());
+            let target_comment_count = item.external_comment_count;
 
             let has_changes = existing.title != item.title
                 || existing.description != target_description
@@ -134,7 +149,10 @@ fn reconcile_items(
                 || existing.external_logged_seconds != target_logged_seconds
                 || existing.gitlab_iid != target_iid
                 || existing.gitlab_url != target_url
-                || existing.gitlab_labels_json != target_labels_json
+                || !same_label_set_json(
+                    existing.gitlab_labels_json.as_deref(),
+                    target_labels_json.as_deref(),
+                )
                 || existing.gitlab_item_type != target_item_type
                 || existing.project_id != target_project_id
                 || existing.activity_id != target_activity_id
@@ -142,9 +160,28 @@ fn reconcile_items(
                 || existing.gitlab_state != target_gitlab_state
                 || existing.external_assigned_to_me != item.assigned_to_me
                 || existing.external_assignee_name != item.assignee_name
-                || existing.local_completed_while_gitlab_open != target_local_completed;
+                || existing.local_completed_while_gitlab_open != target_local_completed
+                || existing.gitlab_confidential != item.gitlab_confidential;
 
-            if has_changes {
+            let update_reason = detect_external_update_reason(
+                existing.external_updated_at.as_deref(),
+                target_external_updated_at.as_deref(),
+                existing.external_comment_count,
+                target_comment_count,
+                has_changes,
+                existing.unread_reason.as_deref(),
+            );
+            let (target_has_unread, target_unread_reason) = match update_reason {
+                Some(ref reason) => (true, Some(reason.clone())),
+                None => (existing.has_unread_updates, existing.unread_reason.clone()),
+            };
+            let needs_db_update = has_changes
+                || existing.external_updated_at != target_external_updated_at
+                || existing.external_comment_count != target_comment_count
+                || existing.has_unread_updates != target_has_unread
+                || existing.unread_reason != target_unread_reason;
+
+            if needs_db_update {
                 if existing.status_id != target_status_id {
                     let next_order = next_todo_sort_order(conn, &target_status_id)?;
                     diesel::update(todos::table.filter(todos::id.eq(&existing.id)))
@@ -170,6 +207,11 @@ fn reconcile_items(
                         todos::external_assigned_to_me.eq(item.assigned_to_me),
                         todos::external_assignee_name.eq(&item.assignee_name),
                         todos::local_completed_while_gitlab_open.eq(target_local_completed),
+                        todos::external_updated_at.eq(&target_external_updated_at),
+                        todos::external_comment_count.eq(target_comment_count),
+                        todos::has_unread_updates.eq(target_has_unread),
+                        todos::unread_reason.eq(&target_unread_reason),
+                        todos::gitlab_confidential.eq(item.gitlab_confidential),
                         todos::updated_at.eq(now),
                     ))
                     .execute(conn)?;
@@ -179,7 +221,7 @@ fn reconcile_items(
                 stats.closed_todos += 1;
             } else if counted_as_reopened {
                 stats.reopened_todos += 1;
-            } else if has_changes {
+            } else if has_changes || update_reason.is_some() {
                 stats.updated_todos += 1;
             }
         }
@@ -220,6 +262,9 @@ pub fn reconcile_repo_issues(
                 item_type: "issue",
                 assigned_to_me,
                 assignee_name,
+                external_updated_at: issue.updated_at.as_deref(),
+                external_comment_count: issue.user_notes_count.max(0),
+                gitlab_confidential: issue.confidential,
                 allow_create,
             }
         })
@@ -255,6 +300,9 @@ pub fn reconcile_repo_merge_requests(
                 item_type: "merge_request",
                 assigned_to_me,
                 assignee_name,
+                external_updated_at: mr.updated_at.as_deref(),
+                external_comment_count: mr.user_notes_count.max(0),
+                gitlab_confidential: false,
                 allow_create,
             }
         })

@@ -22,7 +22,7 @@
           :class="['card px-3.5 py-2.5 cursor-pointer transition-all duration-150 flex items-center justify-between gap-3', !entry.end_time ? 'border-primary ring-1 ring-primary/30 shadow-md' : 'hover:border-border hover:bg-surface-hover']"
           @click="editDialog = true"
         >
-          <!-- Top breadcrumb + primary title (Todo / Meeting / Activity), then optional Meeting pill & Tags -->
+          <!-- Top breadcrumb + primary title (Todo / Meeting / Activity) & inline Tags, then optional Meeting pill -->
           <div class="flex flex-col gap-1 min-w-0 flex-1">
             <div class="flex flex-col min-w-0">
               <span
@@ -67,26 +67,38 @@
                     <FileText class="w-3.5 h-3.5" />
                   </span>
                 </AppTooltip>
+                <div
+                  v-if="entry.tags && entry.tags.length > 0"
+                  class="flex items-center gap-1 shrink-0"
+                >
+                  <span
+                    v-for="tag in entry.tags.slice(0, 3)"
+                    :key="tag.id"
+                    class="px-1.5 py-0.5 rounded-md text-[11px] font-medium border whitespace-nowrap leading-none"
+                    :style="tagStyle(tag.color)"
+                  >{{ tag.name }}</span>
+                  <AppTooltip
+                    v-if="entry.tags.length > 3"
+                    :text="entry.tags.slice(3).map((t) => t.name).join(', ')"
+                  >
+                    <span class="px-1.5 py-0.5 rounded-md text-[11px] font-medium border border-border bg-surface-variant text-text-muted whitespace-nowrap leading-none">
+                      +{{ entry.tags.length - 3 }}
+                    </span>
+                  </AppTooltip>
+                </div>
               </div>
             </div>
 
             <div
-              v-if="(entry.todo_title && entry.meeting_name) || (entry.tags && entry.tags.length > 0)"
+              v-if="entry.todo_title && entry.meeting_name"
               class="flex items-center gap-1.5 flex-wrap min-w-0"
             >
               <span
-                v-if="entry.todo_title && entry.meeting_name"
                 class="inline-flex items-center gap-1 px-1.5 py-0.25 rounded-md text-[11px] font-medium bg-primary/10 text-primary border border-primary/25 max-w-[220px]"
               >
                 <CalendarClock class="w-3 h-3 shrink-0" />
                 <span class="truncate">{{ entry.meeting_name }}</span>
               </span>
-              <span
-                v-for="tag in entry.tags"
-                :key="tag.id"
-                class="px-1.5 py-0.25 rounded-md text-[11px] font-medium border whitespace-nowrap"
-                :style="tagStyle(tag.color)"
-              >{{ tag.name }}</span>
             </div>
           </div>
 

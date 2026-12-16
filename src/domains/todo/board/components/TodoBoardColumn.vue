@@ -105,6 +105,7 @@ const emit = defineEmits<{
   (e: 'stop-timer', todo: TodoDto): void;
   (e: 'complete-todo', todo: TodoDto): void;
   (e: 'assign-to-me', todo: TodoDto): void;
+  (e: 'mark-read', todo: TodoDto): void;
   (e: 'delete-todo', todo: TodoDto): void;
   (e: 'move-column', statusId: string, direction: 'left' | 'right'): void;
   (e: 'delete-column', statusId: string): void;
@@ -147,6 +148,7 @@ const getTodoMenuItems = (todo: TodoDto) =>
     onComplete: () => emit('complete-todo', todo),
     onMoveToStatus: (statusId) => emit('move-todo', todo.id, statusId, 0),
     onAssignToMe: () => emit('assign-to-me', todo),
+    onMarkRead: () => emit('mark-read', todo),
     onDelete: () => emit('delete-todo', todo),
   });
 

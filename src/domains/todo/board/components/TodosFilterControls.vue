@@ -39,18 +39,15 @@
       @update:model-value="$emit('update:priorityFilter', $event as TodoPriorityFilter)"
     />
 
-    <label
-      v-if="showDoneToggle"
-      class="h-8 inline-flex items-center gap-1.5 px-1.5 text-xs text-text-muted cursor-pointer select-none shrink-0"
-    >
-      <input
-        :checked="showDone"
-        type="checkbox"
-        class="rounded border-border text-primary focus:ring-primary cursor-pointer"
-        @change="$emit('update:showDone', ($event.target as HTMLInputElement).checked)"
-      >
-      Erledigte
-    </label>
+    <TodoListStatusFilter
+      v-if="showStatusFilter"
+      :statuses="statuses"
+      :hidden-status-ids="hiddenStatusIds"
+      :counts-by-status="countsByStatus"
+      @toggle-status="$emit('toggle-status', $event)"
+      @show-all="$emit('show-all-statuses')"
+      @show-only-open="$emit('show-only-open-statuses')"
+    />
   </div>
 </template>
 
@@ -59,7 +56,9 @@ import { computed } from 'vue';
 import { Search, X } from 'lucide-vue-next';
 import AppSelect, { type AppSelectOption } from '../../../../shared/ui/AppSelect.vue';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
+import TodoListStatusFilter from '../../list/components/TodoListStatusFilter.vue';
 import type { Project } from '../../../project/api';
+import type { TodoStatus } from '../../api';
 import { PRIORITY_OPTIONS } from '../composables/todoHelpers';
 import type { TodoPriorityFilter } from '../composables/useTodoFilters';
 
@@ -67,8 +66,10 @@ const props = defineProps<{
   searchQuery: string;
   projectFilter: string;
   priorityFilter: TodoPriorityFilter;
-  showDone: boolean;
-  showDoneToggle: boolean;
+  showStatusFilter: boolean;
+  statuses: TodoStatus[];
+  hiddenStatusIds: string[];
+  countsByStatus: Record<string, number>;
   projects: Project[];
 }>();
 
@@ -76,7 +77,9 @@ defineEmits<{
   (e: 'update:searchQuery', value: string): void;
   (e: 'update:projectFilter', value: string): void;
   (e: 'update:priorityFilter', value: TodoPriorityFilter): void;
-  (e: 'update:showDone', value: boolean): void;
+  (e: 'toggle-status', statusId: string): void;
+  (e: 'show-all-statuses'): void;
+  (e: 'show-only-open-statuses'): void;
 }>();
 
 const projectOptions = computed<AppSelectOption[]>(() => [

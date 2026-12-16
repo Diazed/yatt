@@ -23,6 +23,7 @@ export interface SaveJiraConnectionPayload {
   authType: JiraAuthType
   email: string | null
   token: string | null
+  allowInsecure: boolean
 }
 
 async function testConnectionRequest(payload: {
@@ -30,6 +31,7 @@ async function testConnectionRequest(payload: {
   authType: JiraAuthType
   email: string | null
   token: string
+  allowInsecure: boolean
 }): Promise<{ ok: true; data: JiraUserTestDto } | { ok: false; error: string }> {
   const res = await testJiraConnection(payload)()
   return E.isRight(res)
@@ -49,6 +51,7 @@ async function saveConnectionRequest(
         authType: payload.authType,
         email: payload.email,
         token: payload.token,
+        allowInsecure: payload.allowInsecure,
       })()
     : await createJiraConnection({
         name: payload.name,
@@ -56,6 +59,7 @@ async function saveConnectionRequest(
         authType: payload.authType,
         email: payload.email,
         token: payload.token ?? '',
+        allowInsecure: payload.allowInsecure,
       })()
 
   if (E.isRight(res)) {

@@ -17,6 +17,7 @@ import {
 interface DialogParams {
   open: Ref<boolean>
   initialDate: Ref<string>
+  initialEndDate?: Ref<string>
   existingAdjustment: Ref<DayAdjustment | null>
   onSuccess: () => void
 }
@@ -86,8 +87,10 @@ export function useDayAdjustmentDialog(params: DialogParams) {
     void loadSettings()
     const existing = params.existingAdjustment.value
     const today = params.initialDate.value || format(new Date(), 'yyyy-MM-dd')
+    const initialEnd = params.initialEndDate?.value || today
+    const defaultEnd = initialEnd >= today ? initialEnd : today
     startDate.value = existing ? existing.date : today
-    endDate.value = existing ? existing.date : today
+    endDate.value = existing ? existing.date : defaultEnd
     targetHoursInput.value = existing ? String(Number((existing.target_minutes / 60).toFixed(2))) : '0'
     note.value = existing?.note || ''
     skipZeroTargetDays.value = true

@@ -14,8 +14,16 @@ pub async fn test_jira_connection(
     auth_type: String,
     email: Option<String>,
     token: String,
+    allow_insecure: Option<bool>,
 ) -> Result<JiraUserTestDto, AppError> {
-    service::test_jira_connection(base_url, auth_type, email, token).await
+    service::test_jira_connection(
+        base_url,
+        auth_type,
+        email,
+        token,
+        allow_insecure.unwrap_or(false),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -25,8 +33,17 @@ pub async fn create_jira_connection(
     auth_type: String,
     email: Option<String>,
     token: String,
+    allow_insecure: Option<bool>,
 ) -> Result<JiraConnectionDto, AppError> {
-    service::create_jira_connection(name, base_url, auth_type, email, token).await
+    service::create_jira_connection(
+        name,
+        base_url,
+        auth_type,
+        email,
+        token,
+        allow_insecure.unwrap_or(false),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -37,8 +54,18 @@ pub async fn update_jira_connection(
     auth_type: String,
     email: Option<String>,
     token: Option<String>,
+    allow_insecure: Option<bool>,
 ) -> Result<JiraConnectionDto, AppError> {
-    service::update_jira_connection(id, name, base_url, auth_type, email, token).await
+    service::update_jira_connection(
+        id,
+        name,
+        base_url,
+        auth_type,
+        email,
+        token,
+        allow_insecure.unwrap_or(false),
+    )
+    .await
 }
 
 #[tauri::command]

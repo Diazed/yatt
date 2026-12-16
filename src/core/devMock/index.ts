@@ -95,5 +95,6 @@ export const invokeDevMock = async <T>(
     console.warn(`[devMock] Unhandled Tauri command: ${cmd}`, args)
     return undefined as T
   }
-  return handler(args) as T
+  const result = handler(args)
+  return (result === undefined ? undefined : JSON.parse(JSON.stringify(result))) as T
 }

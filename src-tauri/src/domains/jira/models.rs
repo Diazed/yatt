@@ -14,6 +14,7 @@ pub struct JiraConnection {
     pub account_id: Option<String>,
     pub display_name: Option<String>,
     pub created_at: NaiveDateTime,
+    pub allow_insecure: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable)]
@@ -42,6 +43,7 @@ pub struct JiraConnectionDto {
     pub display_name: Option<String>,
     pub has_token: bool,
     pub created_at: NaiveDateTime,
+    pub allow_insecure: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -114,6 +116,8 @@ pub struct NormalizedJiraIssue {
     pub assignee_id: Option<String>,
     pub assignee_name: Option<String>,
     pub web_url: String,
+    pub updated_at: Option<String>,
+    pub comment_count: i32,
 }
 
 #[derive(Debug, Clone, Deserialize)]

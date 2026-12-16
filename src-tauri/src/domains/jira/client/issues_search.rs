@@ -5,8 +5,8 @@ use serde_json::json;
 use crate::error::AppError;
 use super::super::models::NormalizedJiraIssue;
 use super::http::{
-    apply_auth, build_http_client, map_network_error, normalize_base_url, parse_json_response,
-    validate_credentials, ISSUES_PER_PAGE, KEY_CHUNK_SIZE, MAX_SEARCH_PAGES,
+    apply_auth, map_network_error, parse_json_response, prepare_request, ISSUES_PER_PAGE,
+    KEY_CHUNK_SIZE, MAX_SEARCH_PAGES,
 };
 use super::issues_models::{normalize_raw_issue, JiraRawIssue};
 
@@ -43,6 +43,8 @@ async fn execute_jql_search(
         "timeoriginalestimate",
         "timespent",
         "priority",
+        "updated",
+        "comment",
     ];
     let mut results = Vec::new();
 
@@ -150,18 +152,19 @@ pub fn build_open_issues_jql(
     parts.join(" AND ")
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn fetch_open_issues(
     base_url: &str,
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     project_key: &str,
     sync_scope: &str,
     jql_filter: Option<&str>,
 ) -> Result<Vec<NormalizedJiraIssue>, AppError> {
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
     let jql = build_open_issues_jql(project_key, sync_scope, jql_filter);
     execute_jql_search(&client, &normalized_url, auth_type, email, token, &jql).await
 }
@@ -171,14 +174,14 @@ pub async fn fetch_issues_by_keys(
     auth_type: &str,
     email: Option<&str>,
     token: &str,
+    allow_insecure: bool,
     keys: &[String],
 ) -> Result<Vec<NormalizedJiraIssue>, AppError> {
     if keys.is_empty() {
         return Ok(Vec::new());
     }
-    let normalized_url = normalize_base_url(base_url)?;
-    validate_credentials(auth_type, email, token)?;
-    let client = build_http_client()?;
+    let (normalized_url, client) =
+        prepare_request(base_url, auth_type, email, token, allow_insecure)?;
 
     let mut seen = HashSet::new();
     let unique_keys: Vec<String> = keys

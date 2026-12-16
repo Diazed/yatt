@@ -10,6 +10,7 @@ export interface ReportHeader {
   title: string
   key: string
   sortable?: boolean
+  defaultHidden?: boolean
 }
 
 export type ReportRow = Record<string, unknown> & {
@@ -38,17 +39,6 @@ const BASE_HEADERS: ReportHeader[] = [
   { title: 'Tags', key: 'tags', sortable: false },
 ]
 
-export const parseJsonArray = (raw: string | undefined): string[] => {
-  try {
-    const parsed: unknown = JSON.parse(raw || '[]')
-    return Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === 'string')
-      : []
-  } catch {
-    return []
-  }
-}
-
 const formatTodoCell = (entry: TimelineEntryDto): string => {
   if (!entry.todo_title) return '-'
   if (entry.todo_gitlab_iid != null) {
@@ -57,28 +47,15 @@ const formatTodoCell = (entry: TimelineEntryDto): string => {
   return entry.todo_title
 }
 
-export const buildReportHeaders = (params: {
-  hiddenColumns: string[]
-  visibleCustomFields: string[]
-  columnOrder: string[]
-}): ReportHeader[] => {
-  const currentHeaders: ReportHeader[] = BASE_HEADERS.filter(
-    (h) => !params.hiddenColumns.includes(h.key)
-  )
-
-  for (const cf of params.visibleCustomFields) {
-    currentHeaders.push({ title: cf, key: `cf_${cf}`, sortable: true })
-  }
-
-  return currentHeaders.sort((a, b) => {
-    const idxA = params.columnOrder.indexOf(a.key)
-    const idxB = params.columnOrder.indexOf(b.key)
-    if (idxA !== -1 && idxB !== -1) return idxA - idxB
-    if (idxA !== -1) return -1
-    if (idxB !== -1) return 1
-    return 0
-  })
-}
+export const buildReportHeaders = (customFields: string[]): ReportHeader[] => [
+  ...BASE_HEADERS,
+  ...customFields.map((cf) => ({
+    title: cf,
+    key: `cf_${cf}`,
+    sortable: true,
+    defaultHidden: true,
+  })),
+]
 
 export const buildReportRows = (
   entries: TimelineEntryDto[],

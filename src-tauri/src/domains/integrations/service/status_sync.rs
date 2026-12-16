@@ -11,12 +11,13 @@ use crate::error::AppError;
 use crate::schema::todos;
 use super::{
     current_utc_timestamp, is_bidi_enabled_for_todo, load_gitlab_context, load_jira_context,
-    BIDI_SYNC_STATUS,
+    resolve_outbound_external_updated_at, BIDI_SYNC_STATUS,
 };
 
 async fn resolve_target_gitlab_label(
     base_url: &str,
     token: &str,
+    allow_insecure: bool,
     gitlab_project_id: i32,
     candidates: &[String],
 ) -> Option<String> {
@@ -26,7 +27,8 @@ async fn resolve_target_gitlab_label(
     if candidates.len() == 1 {
         return Some(candidates[0].clone());
     }
-    if let Ok(repo_labels) = gl_client::fetch_project_labels(base_url, token, gitlab_project_id).await
+    if let Ok(repo_labels) =
+        gl_client::fetch_project_labels(base_url, token, allow_insecure, gitlab_project_id).await
     {
         for cand in candidates {
             if let Some(exact) = repo_labels.iter().find(|rl| rl.eq_ignore_ascii_case(cand)) {
@@ -122,6 +124,7 @@ pub async fn sync_todo_status_to_external(
             resolve_target_gitlab_label(
                 &connection.base_url,
                 &token,
+                connection.allow_insecure,
                 repo.gitlab_project_id,
                 &target_auto_labels,
             )
@@ -133,29 +136,32 @@ pub async fn sync_todo_status_to_external(
         };
 
         if !add_labels.is_empty() || !remove_labels.is_empty() {
-            let updated_labels = if todo.gitlab_item_type.as_deref() == Some("merge_request") {
-                gl_client::update_merge_request_labels(
-                    &connection.base_url,
-                    &token,
-                    repo.gitlab_project_id,
-                    iid,
-                    &add_labels,
-                    &remove_labels,
-                )
-                .await?
-                .labels
-            } else {
-                gl_client::update_issue_labels(
-                    &connection.base_url,
-                    &token,
-                    repo.gitlab_project_id,
-                    iid,
-                    &add_labels,
-                    &remove_labels,
-                )
-                .await?
-                .labels
-            };
+            let (updated_labels, updated_at) =
+                if todo.gitlab_item_type.as_deref() == Some("merge_request") {
+                    let mr = gl_client::update_merge_request_labels(
+                        &connection.base_url,
+                        &token,
+                        connection.allow_insecure,
+                        repo.gitlab_project_id,
+                        iid,
+                        &add_labels,
+                        &remove_labels,
+                    )
+                    .await?;
+                    (mr.labels, mr.updated_at)
+                } else {
+                    let issue = gl_client::update_issue_labels(
+                        &connection.base_url,
+                        &token,
+                        connection.allow_insecure,
+                        repo.gitlab_project_id,
+                        iid,
+                        &add_labels,
+                        &remove_labels,
+                    )
+                    .await?;
+                    (issue.labels, issue.updated_at)
+                };
 
             let labels_json =
                 serde_json::to_string(&updated_labels).unwrap_or_else(|_| "[]".to_string());
@@ -163,6 +169,9 @@ pub async fn sync_todo_status_to_external(
             diesel::update(todos::table.filter(todos::id.eq(todo_id)))
                 .set((
                     todos::gitlab_labels_json.eq(Some(labels_json)),
+                    todos::external_updated_at.eq(Some(resolve_outbound_external_updated_at(
+                        updated_at.as_deref(),
+                    ))),
                     todos::updated_at.eq(current_utc_timestamp()),
                 ))
                 .execute(&mut conn)?;
@@ -182,6 +191,7 @@ pub async fn sync_todo_status_to_external(
                 &connection.auth_type,
                 connection.email.as_deref(),
                 &token,
+                connection.allow_insecure,
                 issue_key,
             )
             .await?;
@@ -194,6 +204,7 @@ pub async fn sync_todo_status_to_external(
                     &connection.auth_type,
                     connection.email.as_deref(),
                     &token,
+                    connection.allow_insecure,
                     issue_key,
                     &tr.id,
                 )
@@ -214,6 +225,8 @@ pub async fn sync_todo_status_to_external(
                         todos::jira_state.eq(Some(&tr.to.name)),
                         todos::jira_status_category.eq(Some(&new_cat)),
                         todos::local_completed_while_gitlab_open.eq(!is_now_done && is_done_role),
+                        todos::external_updated_at
+                            .eq(Some(resolve_outbound_external_updated_at(None))),
                         todos::updated_at.eq(current_utc_timestamp()),
                     ))
                     .execute(&mut conn)?;

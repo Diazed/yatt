@@ -47,11 +47,16 @@ pub async fn get_external_mapping_options() -> Result<ExternalMappingOptionsDto,
         let gl_conn_map: HashMap<String, _> =
             gl_conns.into_iter().map(|c| (c.id.clone(), c)).collect();
 
-        let gl_list: Vec<(String, String, i32)> = gl_repos
+        let gl_list: Vec<(String, String, bool, i32)> = gl_repos
             .into_iter()
             .filter_map(|r| {
                 let c = gl_conn_map.get(&r.connection_id)?;
-                Some((c.id.clone(), c.base_url.clone(), r.gitlab_project_id))
+                Some((
+                    c.id.clone(),
+                    c.base_url.clone(),
+                    c.allow_insecure,
+                    r.gitlab_project_id,
+                ))
             })
             .collect();
 
@@ -60,7 +65,7 @@ pub async fn get_external_mapping_options() -> Result<ExternalMappingOptionsDto,
         let jira_conn_map: HashMap<String, _> =
             jira_conns.into_iter().map(|c| (c.id.clone(), c)).collect();
 
-        let jira_list: Vec<(String, String, String, Option<String>, String)> = jira_projects
+        let jira_list: Vec<(String, String, String, Option<String>, bool, String)> = jira_projects
             .into_iter()
             .filter_map(|p| {
                 let c = jira_conn_map.get(&p.connection_id)?;
@@ -69,6 +74,7 @@ pub async fn get_external_mapping_options() -> Result<ExternalMappingOptionsDto,
                     c.base_url.clone(),
                     c.auth_type.clone(),
                     c.email.clone(),
+                    c.allow_insecure,
                     p.jira_project_key,
                 ))
             })
@@ -78,10 +84,11 @@ pub async fn get_external_mapping_options() -> Result<ExternalMappingOptionsDto,
     };
 
     let mut gitlab_labels_map: HashMap<String, String> = HashMap::new();
-    for (conn_id, base_url, gitlab_project_id) in gl_targets {
+    for (conn_id, base_url, allow_insecure, gitlab_project_id) in gl_targets {
         if let Ok(token) = gl_keyring::get_token(&conn_id) {
             if let Ok(labels) =
-                gl_client::fetch_project_labels(&base_url, &token, gitlab_project_id).await
+                gl_client::fetch_project_labels(&base_url, &token, allow_insecure, gitlab_project_id)
+                    .await
             {
                 push_unique_ci(&mut gitlab_labels_map, labels);
             }
@@ -89,13 +96,14 @@ pub async fn get_external_mapping_options() -> Result<ExternalMappingOptionsDto,
     }
 
     let mut jira_statuses_map: HashMap<String, String> = HashMap::new();
-    for (conn_id, base_url, auth_type, email, project_key) in jira_targets {
+    for (conn_id, base_url, auth_type, email, allow_insecure, project_key) in jira_targets {
         if let Ok(token) = jira_keyring::get_token(&conn_id) {
             if let Ok(statuses) = jira_client::fetch_project_statuses(
                 &base_url,
                 &auth_type,
                 email.as_deref(),
                 &token,
+                allow_insecure,
                 &project_key,
             )
             .await

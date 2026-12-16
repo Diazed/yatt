@@ -101,7 +101,7 @@ pub(super) fn compute_mr_assignment(
     (assigned_to_me, format_unique_user_names(action_users))
 }
 
-pub(super) fn extract_gitlab_priority_from_labels(labels: &[String]) -> Option<String> {
+pub(crate) fn extract_gitlab_priority_from_labels(labels: &[String]) -> Option<String> {
     for label in labels {
         let lower = label.trim().to_lowercase();
         let norm = lower

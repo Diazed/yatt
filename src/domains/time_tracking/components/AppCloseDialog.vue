@@ -3,6 +3,7 @@
     :open="show"
     title="Anwendung schließen"
     max-width="md"
+    priority="urgent"
     @update:open="show = $event"
   >
     <template #header-prefix>

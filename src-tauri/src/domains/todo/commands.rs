@@ -161,6 +161,16 @@ pub fn delete_todo(id: String) -> Result<(), AppError> {
 }
 
 #[tauri::command]
+pub fn mark_todo_read(id: String) -> Result<TodoDto, AppError> {
+    service::mark_todo_read(id)
+}
+
+#[tauri::command]
+pub fn update_todo_tags(id: String, tag_ids: Vec<String>) -> Result<TodoDto, AppError> {
+    service::update_todo_tags(id, tag_ids)
+}
+
+#[tauri::command]
 pub fn save_todo_attachment(
     todo_id: String,
     file_name: String,

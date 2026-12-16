@@ -650,14 +650,19 @@ test.describe('Live Ticking, Locked Start Time & Threshold Transition', () => {
     const assertNoErrors = attachErrorGuard(page)
     await page.clock.install()
     await gotoApp(page)
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()))
 
     const tBeforeIdle = await page.evaluate(() => Date.now())
+    await clearMockCalls(page)
     await setMockIdleSeconds(page, 14 * 60)
-    await page.clock.runFor(2_500)
-    const expectedStartMs = tBeforeIdle + 1_000 - 14 * 60 * 1000
+    await page.clock.runFor(4_500)
+    await expect
+      .poll(async () => (await getMockCalls(page, 'get_idle_time')).length)
+      .toBeGreaterThanOrEqual(1)
+    const tAfterIdle = await page.evaluate(() => Date.now())
 
     await setMockIdleSeconds(page, 0)
-    await page.clock.runFor(2_500)
+    await page.clock.runFor(4_500)
 
     const dialog = dialogByTitle(page, 'Abwesenheit erkannt')
     await expect(dialog).toBeVisible()
@@ -683,7 +688,8 @@ test.describe('Live Ticking, Locked Start Time & Threshold Transition', () => {
     expect(createCalls[0].args.countsAsWork).toBe(true)
     const startMs = new Date(`${createCalls[0].args.startTime as string}Z`).getTime()
     const endMs = new Date(`${createCalls[0].args.endTime as string}Z`).getTime()
-    expect(Math.abs(startMs - expectedStartMs)).toBeLessThanOrEqual(3_000)
+    expect(startMs).toBeGreaterThanOrEqual(tBeforeIdle - 14 * 60 * 1000 - 1_000)
+    expect(startMs).toBeLessThanOrEqual(tAfterIdle - 14 * 60 * 1000 + 1_000)
     expect(Math.abs(endMs - clickNowMs)).toBeLessThanOrEqual(5_000)
     assertNoErrors()
   })

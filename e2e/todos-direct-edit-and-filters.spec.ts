@@ -53,7 +53,7 @@ test.describe('Todos Direct Editing, Update-Bubbles & List Status Filter', () =>
     await clearMockCalls(page)
     await boardCard2.getByText('Reporting-Export als CSV beschleunigen').click()
 
-    const detailDialog = page.getByRole('dialog').filter({ hasText: /Checkliste/i })
+    const detailDialog = page.getByRole('dialog', { name: 'Todo', exact: true })
     await expect(detailDialog).toBeVisible()
 
     await expect
@@ -106,10 +106,11 @@ test.describe('Todos Direct Editing, Update-Bubbles & List Status Filter', () =>
     await gotoApp(page)
     await navigateTo(page, 'Todos')
 
-    // 1. Board card status quick-menu moves todo-3 to "In Arbeit"
+    // 1. Board card context menu moves todo-3 to "In Arbeit"
     const boardCard3 = page.locator('[data-todo-card-id="todo-3"]')
     await clearMockCalls(page)
-    await boardCard3.getByRole('button', { name: 'Status ändern' }).click()
+    await boardCard3.getByText('OAuth Token-Refresh Edge-Case beheben').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Status wechseln' }).hover()
     await page.getByRole('menuitem', { name: 'In Arbeit' }).click()
 
     await expect
@@ -118,8 +119,11 @@ test.describe('Todos Direct Editing, Update-Bubbles & List Status Filter', () =>
     const moveBoardCalls = await getMockCalls(page, 'move_todo')
     expect(moveBoardCalls[0].args.id).toBe('todo-3')
     expect(moveBoardCalls[0].args.targetStatusId).toBe('st-prog')
-    await expect(boardCard3).toHaveCount(1)
-    await expect(boardCard3.getByRole('button', { name: 'Status ändern' })).toContainText('In Arbeit')
+    const inProgressCol = page
+      .locator('main div.rounded-xl')
+      .filter({ has: page.getByRole('heading', { name: 'In Arbeit', level: 3 }) })
+      .first()
+    await expect(inProgressCol.locator('[data-todo-card-id="todo-3"]')).toHaveCount(1)
 
     // 2. Board card TodoLabelsPopover adds a GitLab label and toggles a local tag on todo-2
     const boardCard2 = page.locator('[data-todo-card-id="todo-2"]')
@@ -158,7 +162,7 @@ test.describe('Todos Direct Editing, Update-Bubbles & List Status Filter', () =>
 
     // 3. TodoDetailDialog View mode: change Status directly without clicking "Bearbeiten"
     await boardCard3.getByText('OAuth Token-Refresh Edge-Case beheben').click()
-    const detailDialog = page.getByRole('dialog').filter({ hasText: /Checkliste/i })
+    const detailDialog = page.getByRole('dialog', { name: 'Todo', exact: true })
     await expect(detailDialog).toBeVisible()
     await expect(detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()
 

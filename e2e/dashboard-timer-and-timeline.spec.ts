@@ -258,7 +258,7 @@ test.describe('Dashboard Timer, Timeline & Complex Dialogs', () => {
     await page.clock.install()
     await gotoApp(page)
 
-    const heuteHeader = page.locator('main button').filter({ hasText: 'Heute' }).first()
+    const heuteHeader = page.locator('main .card > div:first-child').filter({ hasText: 'Heute' }).first()
     await expect(heuteHeader).toBeVisible()
 
     const workedTimeSpan = heuteHeader.locator('span.text-primary')

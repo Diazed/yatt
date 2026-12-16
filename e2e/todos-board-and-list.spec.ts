@@ -150,7 +150,7 @@ test.describe('Todos View (Board, List, Detail Dialog & Status Columns)', () => 
     await expect(editItem).toBeVisible()
     await editItem.click()
 
-    const detailDialog = page.getByRole('dialog').filter({ hasText: /Todo bearbeiten|Checkliste/i })
+    const detailDialog = page.getByRole('dialog', { name: 'Todo', exact: true })
     await expect(detailDialog).toBeVisible()
     await detailDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click()
     await expect(detailDialog).toBeHidden()
@@ -188,7 +188,7 @@ test.describe('Todos View (Board, List, Detail Dialog & Status Columns)', () => 
 
     // 1. Existing todo with description opens in View mode (no Schreiben/Vorschau tabs, Bearbeiten button visible)
     await page.getByText('OAuth Token-Refresh Edge-Case beheben').first().click()
-    const detailDialog = page.getByRole('dialog').filter({ hasText: /Checkliste/i })
+    const detailDialog = page.getByRole('dialog', { name: 'Todo', exact: true })
     await expect(detailDialog).toBeVisible()
 
     await expect(detailDialog.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()

@@ -68,10 +68,7 @@ const updateMeeting = async (payload: Parameters<typeof api.updateMeeting>[0]) =
   if (E.isLeft(result)) {
     throw result.left
   }
-  const index = meetings.value.findIndex((m) => m.id === payload.id)
-  if (index !== -1) {
-    meetings.value[index] = result.right
-  }
+  meetings.value = meetings.value.map((m) => (m.id === payload.id ? result.right : m))
   return result.right
 }
 

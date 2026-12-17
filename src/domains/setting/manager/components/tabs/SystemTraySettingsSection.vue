@@ -37,6 +37,24 @@
       />
 
       <div class="px-4 py-3 flex items-center justify-between gap-4 flex-wrap">
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-medium text-text-main">
+            Beim App-Start automatisch Zeiterfassung starten
+          </p>
+          <p class="text-[11px] text-text-muted leading-snug mt-0.5">
+            Startet beim Öffnen von YATT automatisch eine Zeiterfassung, sofern noch kein Timer läuft.
+          </p>
+        </div>
+
+        <AppSelect
+          v-model="autoStartMode"
+          :options="autoStartOptions"
+          size="sm"
+          trigger-class="w-56"
+        />
+      </div>
+
+      <div class="px-4 py-3 flex items-center justify-between gap-4 flex-wrap">
         <div class="min-w-0">
           <p class="text-xs font-medium text-text-main">
             Automatische Updates
@@ -91,13 +109,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import * as E from 'fp-ts/Either'
 import { AppWindow, RefreshCw } from 'lucide-vue-next'
 import { useSettings } from '../../../composables/useSettings'
 import { useAppUpdater } from '../../../../../shared/composables/useAppUpdater'
+import { getAllActivities, type Activity } from '../../../../activity/api'
+import { getProjects, type Project } from '../../../../project/api'
 import SettingsSectionCard from '../../../components/SettingsSectionCard.vue'
 import SettingsToggleRow from '../../../components/SettingsToggleRow.vue'
 import AppButton from '../../../../../shared/ui/AppButton.vue'
+import AppSelect, { type AppSelectOption } from '../../../../../shared/ui/AppSelect.vue'
 
 const { settings } = useSettings()
 const {
@@ -122,4 +144,57 @@ const autostartEnabled = createBooleanSetting('autostart_enabled')
 const startMinimizedToTray = createBooleanSetting('start_minimized_to_tray')
 const minimizeToTray = createBooleanSetting('minimize_to_tray')
 const closeToTray = createBooleanSetting('close_to_tray')
+const AUTO_START_OFF = '__off__'
+const AUTO_START_LAST = '__last__'
+
+const activities = ref<Activity[]>([])
+const projects = ref<Project[]>([])
+
+onMounted(async () => {
+  const [activitiesRes, projectsRes] = await Promise.all([
+    getAllActivities()(),
+    getProjects()(),
+  ])
+  if (E.isRight(activitiesRes)) {
+    activities.value = activitiesRes.right
+  }
+  if (E.isRight(projectsRes)) {
+    projects.value = projectsRes.right
+  }
+})
+
+const autoStartOptions = computed<AppSelectOption[]>(() => {
+  const projectNames = new Map(projects.value.map((project) => [project.id, project.name]))
+  const activityOptions: AppSelectOption[] = activities.value.map((activity, index) => {
+    const projectName = projectNames.get(activity.project_id)
+    return {
+      value: activity.id,
+      label: projectName ? `${projectName} > ${activity.name}` : activity.name,
+      separatorBefore: index === 0,
+    }
+  })
+
+  return [
+    { value: AUTO_START_OFF, label: '—' },
+    { value: AUTO_START_LAST, label: 'Letzte Tätigkeit' },
+    ...activityOptions,
+  ]
+})
+
+const autoStartMode = computed<string>({
+  get: () => {
+    if (settings.value.auto_start_tracking_on_launch !== 'true') {
+      return AUTO_START_OFF
+    }
+    return settings.value.auto_start_tracking_activity_id || AUTO_START_LAST
+  },
+  set: (val: string) => {
+    if (val === AUTO_START_OFF) {
+      settings.value.auto_start_tracking_on_launch = 'false'
+      return
+    }
+    settings.value.auto_start_tracking_on_launch = 'true'
+    settings.value.auto_start_tracking_activity_id = val === AUTO_START_LAST ? '' : val
+  },
+})
 </script>

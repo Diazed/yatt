@@ -29,9 +29,7 @@ pub struct TrayMenuState {
 
 pub fn restore_main_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+        crate::restore_and_focus_window(&w);
     }
 }
 

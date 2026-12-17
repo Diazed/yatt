@@ -21,11 +21,8 @@ async function enableShowSeconds(page: Page): Promise<void> {
   await settingsNav.getByRole('button', { name: 'Arbeitszeiten' }).click()
   await page.getByRole('switch', { name: 'Erinnerung gegen Durcharbeiten' }).click()
   await page.getByRole('switch', { name: 'Hinweis bei zu wenig Pausen anzeigen' }).click()
-  await page
-    .getByRole('switch', { name: 'Sekunden in Zeitanzeigen & Zeitfeldern anzeigen' })
-    .click()
-  await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
-  await expect(page.getByText(/Einstellungen.*gespeichert/i)).toBeVisible()
+  await page.getByRole('switch', { name: 'Sekunden anzeigen' }).click()
+  await expect(page.getByRole('status')).toContainText('Gespeichert')
   await navigateTo(page, 'Dashboard')
 }
 

@@ -43,32 +43,39 @@
           :class="portalZClass"
         >
           <SelectViewport class="p-1">
-            <SelectItem
+            <template
               v-for="opt in normalizedOptions"
               :key="opt.internalValue"
-              :value="opt.internalValue"
-              class="relative flex items-center gap-2 rounded-lg py-1.5 pl-2.5 pr-7 text-xs text-text-main cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-surface-hover data-[state=checked]:text-primary data-[state=checked]:font-medium"
             >
-              <component
-                :is="opt.icon"
-                v-if="opt.icon"
-                :class="['w-3.5 h-3.5 shrink-0', opt.iconClass]"
+              <SelectSeparator
+                v-if="opt.separatorBefore"
+                class="my-1 h-px bg-border/60"
               />
-              <div class="flex flex-col min-w-0">
-                <SelectItemText class="truncate">
-                  {{ opt.label }}
-                </SelectItemText>
-                <span
-                  v-if="opt.description"
-                  class="text-[11px] font-normal text-text-muted truncate"
-                >
-                  {{ opt.description }}
-                </span>
-              </div>
-              <SelectItemIndicator class="absolute right-2 inline-flex items-center text-primary">
-                <Check class="w-3.5 h-3.5" />
-              </SelectItemIndicator>
-            </SelectItem>
+              <SelectItem
+                :value="opt.internalValue"
+                class="relative flex items-center gap-2 rounded-lg py-1.5 pl-2.5 pr-7 text-xs text-text-main cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-surface-hover data-[state=checked]:text-primary data-[state=checked]:font-medium"
+              >
+                <component
+                  :is="opt.icon"
+                  v-if="opt.icon"
+                  :class="['w-3.5 h-3.5 shrink-0', opt.iconClass]"
+                />
+                <div class="flex flex-col min-w-0">
+                  <SelectItemText class="truncate">
+                    {{ opt.label }}
+                  </SelectItemText>
+                  <span
+                    v-if="opt.description"
+                    class="text-[11px] font-normal text-text-muted truncate"
+                  >
+                    {{ opt.description }}
+                  </span>
+                </div>
+                <SelectItemIndicator class="absolute right-2 inline-flex items-center text-primary">
+                  <Check class="w-3.5 h-3.5" />
+                </SelectItemIndicator>
+              </SelectItem>
+            </template>
           </SelectViewport>
         </SelectContent>
       </SelectPortal>
@@ -85,6 +92,7 @@ import {
   SelectItemText,
   SelectPortal,
   SelectRoot,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
   SelectViewport,
@@ -100,6 +108,7 @@ export interface AppSelectOption {
   description?: string;
   icon?: Component;
   iconClass?: string;
+  separatorBefore?: boolean;
 }
 
 const EMPTY_SENTINEL = '__yatt_select_empty__';

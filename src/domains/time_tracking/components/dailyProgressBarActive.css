@@ -1,0 +1,31 @@
+.progress-filled-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    color-mix(in srgb, #38bdf8 28%, rgba(255, 255, 255, 0.34)) 46%,
+    color-mix(in srgb, #c084fc 26%, rgba(255, 255, 255, 0.24)) 56%,
+    transparent 80%
+  );
+  transform: translateX(-110%);
+  animation: progress-live-sheen 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes progress-live-sheen {
+  0% {
+    transform: translateX(-110%);
+  }
+  60%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-filled-active::after {
+    animation: none !important;
+  }
+}

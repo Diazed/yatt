@@ -21,18 +21,105 @@ fn hide_to_tray(window: tauri::Window) {
     let _ = window.hide();
 }
 
-#[tauri::command]
-fn show_from_tray(window: tauri::Window) {
-    let is_visible = window.is_visible().unwrap_or(true);
-    let is_minimized = window.is_minimized().unwrap_or(false);
-    let is_focused = window.is_focused().unwrap_or(false);
-    if !is_visible || is_minimized {
+trait FrontWindow {
+    fn is_visible(&self) -> tauri::Result<bool>;
+    fn is_minimized(&self) -> tauri::Result<bool>;
+    fn is_focused(&self) -> tauri::Result<bool>;
+    fn is_always_on_top(&self) -> tauri::Result<bool>;
+    fn unminimize(&self) -> tauri::Result<()>;
+    fn show(&self) -> tauri::Result<()>;
+    fn set_always_on_top(&self, always_on_top: bool) -> tauri::Result<()>;
+    fn set_focus(&self) -> tauri::Result<()>;
+    fn request_user_attention(
+        &self,
+        request_type: Option<tauri::UserAttentionType>,
+    ) -> tauri::Result<()>;
+}
+
+macro_rules! impl_front_window {
+    ($($t:ty),+ $(,)?) => {
+        $(
+            impl FrontWindow for $t {
+                fn is_visible(&self) -> tauri::Result<bool> { <$t>::is_visible(self) }
+                fn is_minimized(&self) -> tauri::Result<bool> { <$t>::is_minimized(self) }
+                fn is_focused(&self) -> tauri::Result<bool> { <$t>::is_focused(self) }
+                fn is_always_on_top(&self) -> tauri::Result<bool> { <$t>::is_always_on_top(self) }
+                fn unminimize(&self) -> tauri::Result<()> { <$t>::unminimize(self) }
+                fn show(&self) -> tauri::Result<()> { <$t>::show(self) }
+                fn set_always_on_top(&self, always_on_top: bool) -> tauri::Result<()> {
+                    <$t>::set_always_on_top(self, always_on_top)
+                }
+                fn set_focus(&self) -> tauri::Result<()> { <$t>::set_focus(self) }
+                fn request_user_attention(
+                    &self,
+                    request_type: Option<tauri::UserAttentionType>,
+                ) -> tauri::Result<()> {
+                    <$t>::request_user_attention(self, request_type)
+                }
+            }
+        )+
+    };
+}
+
+impl_front_window!(tauri::Window, tauri::WebviewWindow);
+
+fn compute_attention_actions(
+    was_visible: bool,
+    was_minimized: bool,
+    was_focused: bool,
+    urgent: bool,
+) -> (bool, bool, bool) {
+    let should_restore = !was_visible || was_minimized;
+    let should_pulse_topmost = urgent;
+    let should_request_attention = urgent && !was_focused;
+    (should_restore, should_pulse_topmost, should_request_attention)
+}
+
+fn pulse_always_on_top_and_focus<W: FrontWindow>(window: &W) {
+    let was_always_on_top = window.is_always_on_top().unwrap_or(false);
+    if !was_always_on_top {
+        let _ = window.set_always_on_top(true);
+    }
+    let _ = window.set_focus();
+    if !was_always_on_top {
+        let _ = window.set_always_on_top(false);
+    }
+}
+
+fn bring_front_window<W: FrontWindow>(window: &W, urgent: bool, pulse_on_restore: bool) {
+    let was_visible = window.is_visible().unwrap_or(true);
+    let was_minimized = window.is_minimized().unwrap_or(false);
+    let was_focused = window.is_focused().unwrap_or(false);
+    let (should_restore, should_pulse_topmost, should_request_attention) =
+        compute_attention_actions(was_visible, was_minimized, was_focused, urgent);
+
+    if should_restore {
         let _ = window.unminimize();
         let _ = window.show();
     }
-    if !is_visible || is_minimized || !is_focused {
+    if urgent || should_restore || !was_focused {
+        if should_pulse_topmost || pulse_on_restore {
+            pulse_always_on_top_and_focus(window);
+        }
         let _ = window.set_focus();
+        if should_request_attention || (urgent && !window.is_focused().unwrap_or(false)) {
+            let _ = window.request_user_attention(Some(tauri::UserAttentionType::Critical));
+        }
     }
+}
+
+#[allow(dead_code)]
+pub(crate) fn bring_window_to_front(window: &tauri::WebviewWindow, urgent: bool) {
+    bring_front_window(window, urgent, false);
+}
+
+pub(crate) fn restore_and_focus_window(window: &tauri::WebviewWindow) {
+    bring_front_window(window, false, true);
+}
+
+#[tauri::command]
+fn show_from_tray(window: tauri::Window, urgent: Option<bool>) {
+    bring_front_window(&window, urgent.unwrap_or(false), false);
 }
 
 #[tauri::command]
@@ -216,4 +303,37 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compute_attention_actions;
+
+    #[test]
+    fn compute_attention_actions_handles_visibility_focus_and_urgency() {
+        assert_eq!(
+            compute_attention_actions(true, false, true, false),
+            (false, false, false)
+        );
+        assert_eq!(
+            compute_attention_actions(true, false, true, true),
+            (false, true, false)
+        );
+        assert_eq!(
+            compute_attention_actions(false, false, false, false),
+            (true, false, false)
+        );
+        assert_eq!(
+            compute_attention_actions(true, true, false, false),
+            (true, false, false)
+        );
+        assert_eq!(
+            compute_attention_actions(true, false, false, true),
+            (false, true, true)
+        );
+        assert_eq!(
+            compute_attention_actions(false, true, false, true),
+            (true, true, true)
+        );
+    }
 }

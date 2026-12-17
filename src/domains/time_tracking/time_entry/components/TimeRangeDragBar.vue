@@ -25,6 +25,18 @@
         :title="nextEntry?.activity_name"
       />
 
+      <!-- Compressed gap indicators (only during drag) -->
+      <span
+        v-if="isDragging && hiddenPrevGapMs > 0"
+        data-testid="drag-compressed-prev"
+        class="absolute left-1.5 top-1/2 -translate-y-1/2 z-20 pointer-events-none px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-surface/90 text-text-muted border border-border/80 shadow-sm"
+      >« {{ formatCompactGap(hiddenPrevGapMs) }}</span>
+      <span
+        v-if="isDragging && hiddenNextGapMs > 0"
+        data-testid="drag-compressed-next"
+        class="absolute right-1.5 top-1/2 -translate-y-1/2 z-20 pointer-events-none px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-surface/90 text-text-muted border border-border/80 shadow-sm"
+      >{{ formatCompactGap(hiddenNextGapMs) }} »</span>
+
       <!-- Editable Block -->
       <div
         :style="blockStyle"
@@ -40,10 +52,7 @@
           v-for="stripe in pauseStripes"
           :key="stripe.id"
           :style="{ left: `${stripe.left}%`, width: `${stripe.width}%` }"
-          :class="[
-            'absolute top-0 bottom-0 pointer-events-none opacity-80',
-            stripe.paid ? 'bg-success' : 'bg-warning',
-          ]"
+          :class="['absolute top-0 bottom-0 pointer-events-none opacity-80', stripe.paid ? 'bg-success' : 'bg-warning']"
         />
 
         <!-- Start handle -->
@@ -92,7 +101,7 @@
     <!-- Axis Ticks -->
     <div class="relative h-4 text-[10px] text-text-muted font-mono">
       <span
-        v-for="tick in trackWindow.ticks"
+        v-for="tick in activeWindow.ticks"
         :key="tick.ms"
         :style="{ left: `${tick.percent}%` }"
         class="absolute -translate-x-1/2 whitespace-nowrap"
@@ -106,14 +115,15 @@ import { computed, ref } from 'vue'
 import type { Pause, TimelineEntryDto } from '../../api/types'
 import { formatDurationDisplay, parseUtcMs } from '../../composables/timeDurationHelpers'
 import {
-  computeDraggedRange,
+  buildTicksForWindow,
   computeGhostStyle,
   computePauseStripes,
   computeTrackWindow,
+  formatCompactGap,
   msToPercent,
   type DragMode,
-  toUtcIsoNoZ,
 } from '../composables/timeDragMath'
+import { useTimeRangeDrag } from '../composables/useTimeRangeDrag'
 
 const props = withDefaults(defineProps<{
   startTime: string; endTime: string | null; color?: string | null; pauses?: Pause[];
@@ -124,49 +134,12 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:range': [payload: { startTime: string; endTime: string | null; deltaMs: number; mode: DragMode }] }>()
 
 const trackRef = ref<HTMLElement | null>(null)
-const dragState = ref<{
-  mode: DragMode
-  originX: number
-  originStartMs: number
-  originEndMs: number
-} | null>(null)
-
 const startMs = computed(() => parseUtcMs(props.startTime))
-const endMs = computed(() =>
-  props.endTime ? parseUtcMs(props.endTime) : Date.now()
-)
-const durationSeconds = computed(() =>
-  Math.max(0, Math.floor((endMs.value - startMs.value) / 1000))
-)
+const endMs = computed(() => (props.endTime ? parseUtcMs(props.endTime) : Date.now()))
+const durationSeconds = computed(() => Math.max(0, Math.floor((endMs.value - startMs.value) / 1000)))
 
-const trackWindow = computed(() =>
-  computeTrackWindow({
-    startMs: startMs.value,
-    endMs: endMs.value,
-    prevEntry: props.previousEntry,
-    nextEntry: props.nextEntry,
-  })
-)
-
-const blockStyle = computed(() => {
-  const { windowStartMs, windowEndMs } = trackWindow.value
-  const left = msToPercent(startMs.value, windowStartMs, windowEndMs)
-  const right = msToPercent(endMs.value, windowStartMs, windowEndMs)
-  return {
-    left: `${left}%`,
-    width: `${Math.max(2, right - left)}%`,
-    backgroundColor: props.color || '#6366f1',
-  }
-})
-
-const prevStyle = computed(() =>
-  computeGhostStyle(props.previousEntry, trackWindow.value.windowStartMs, trackWindow.value.windowEndMs)
-)
-const nextStyle = computed(() =>
-  computeGhostStyle(props.nextEntry, trackWindow.value.windowStartMs, trackWindow.value.windowEndMs)
-)
-const pauseStripes = computed(() =>
-  computePauseStripes(props.pauses, startMs.value, endMs.value)
+const baseWindow = computed(() =>
+  computeTrackWindow({ startMs: startMs.value, endMs: endMs.value, prevEntry: props.previousEntry, nextEntry: props.nextEntry })
 )
 
 const snapTargets = computed(() => {
@@ -176,34 +149,50 @@ const snapTargets = computed(() => {
   return targets
 })
 
-const emitRange = (mode: DragMode, originStartMs: number, originEndMs: number, deltaMs: number) => {
-  const res = computeDraggedRange({
-    mode,
-    originStartMs,
-    originEndMs,
-    deltaMs,
-    snapTargetsMs: snapTargets.value,
-    snapThresholdMs: 2 * 60000,
-    minDurationMs: 60000,
-  })
-  emit('update:range', { startTime: toUtcIsoNoZ(res.startMs), endTime: props.isRunning ? null : toUtcIsoNoZ(res.endMs), deltaMs: res.deltaMs, mode })
-}
+const { isDragging, panWindow, onPointerDown, emitRange } = useTimeRangeDrag({
+  trackRef,
+  startMs,
+  endMs,
+  isRunning: computed(() => props.isRunning),
+  baseWindow,
+  snapTargets,
+  onEmitRange: (payload) => emit('update:range', payload),
+})
 
-const onPointerDown = (e: PointerEvent, mode: DragMode) => {
-  if (props.isRunning && mode === 'end') return
-  const target = e.currentTarget as HTMLElement
-  target.setPointerCapture(e.pointerId)
-  dragState.value = { mode, originX: e.clientX, originStartMs: startMs.value, originEndMs: endMs.value }
-  const onMove = (ev: PointerEvent) => {
-    if (!dragState.value || !trackRef.value) return
-    const width = trackRef.value.clientWidth || 1
-    const span = trackWindow.value.windowEndMs - trackWindow.value.windowStartMs
-    const deltaMs = Math.round(((ev.clientX - dragState.value.originX) / width) * span / 60000) * 60000
-    emitRange(dragState.value.mode, dragState.value.originStartMs, dragState.value.originEndMs, deltaMs)
+const activeWindow = computed(() => {
+  const win = panWindow.value ?? baseWindow.value
+  return {
+    windowStartMs: win.windowStartMs,
+    windowEndMs: win.windowEndMs,
+    ticks: panWindow.value ? buildTicksForWindow(win.windowStartMs, win.windowEndMs) : baseWindow.value.ticks,
   }
-  const onUp = () => { dragState.value = null; target.removeEventListener('pointermove', onMove); target.removeEventListener('pointerup', onUp) }
-  target.addEventListener('pointermove', onMove); target.addEventListener('pointerup', onUp)
-}
+})
+
+const prevEndMs = computed(() =>
+  props.previousEntry ? parseUtcMs(props.previousEntry.end_time ?? props.previousEntry.start_time) : null
+)
+const nextStartMs = computed(() => (props.nextEntry ? parseUtcMs(props.nextEntry.start_time) : null))
+const hiddenPrevGapMs = computed(() =>
+  prevEndMs.value !== null && prevEndMs.value < activeWindow.value.windowStartMs
+    ? Math.max(0, startMs.value - prevEndMs.value)
+    : 0
+)
+const hiddenNextGapMs = computed(() =>
+  nextStartMs.value !== null && nextStartMs.value > activeWindow.value.windowEndMs
+    ? Math.max(0, nextStartMs.value - endMs.value)
+    : 0
+)
+
+const blockStyle = computed(() => {
+  const { windowStartMs, windowEndMs } = activeWindow.value
+  const left = msToPercent(startMs.value, windowStartMs, windowEndMs)
+  const right = msToPercent(endMs.value, windowStartMs, windowEndMs)
+  return { left: `${left}%`, width: `${Math.max(2, right - left)}%`, backgroundColor: props.color || '#6366f1' }
+})
+
+const prevStyle = computed(() => computeGhostStyle(props.previousEntry, activeWindow.value.windowStartMs, activeWindow.value.windowEndMs))
+const nextStyle = computed(() => computeGhostStyle(props.nextEntry, activeWindow.value.windowStartMs, activeWindow.value.windowEndMs))
+const pauseStripes = computed(() => computePauseStripes(props.pauses, startMs.value, endMs.value))
 
 const onKeyDown = (e: KeyboardEvent, mode: DragMode) => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return

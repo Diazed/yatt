@@ -108,9 +108,9 @@ test.describe('Reporting, Graphing & Settings Views', () => {
     await expect(jiraDialog).toBeHidden()
     expect((await getMockState(page)).jiraConnections.some((c) => c.name === 'E2E Jira')).toBe(true)
 
-    // Save global settings -> toast appears
-    await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
-    await expect(page.getByText(/Einstellungen.*gespeichert/i)).toBeVisible()
+    // Global settings auto-save without a save button
+    await expect(page.getByRole('button', { name: 'Einstellungen speichern' })).toHaveCount(0)
+    await expect(page.getByText('Alle Änderungen werden automatisch gespeichert.')).toBeVisible()
     assertNoErrors()
   })
 

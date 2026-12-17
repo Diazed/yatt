@@ -51,54 +51,22 @@
   </div>
 
   <!-- Tags, External Labels & Assignee Wait State -->
-  <div
-    v-if="!readonly || todo.tags.length > 0 || externalLabels.length > 0 || waitingBadgeText"
-    class="flex flex-wrap items-center gap-1"
-  >
-    <AppTooltip
-      v-if="waitingBadgeText"
-      :text="waitingTooltipText"
-    >
-      <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-warning/15 text-warning border border-warning/30">
-        <UserCheck
-          v-if="todo.external_assignee_name"
-          class="w-2.5 h-2.5"
-        />
-        <UserX
-          v-else
-          class="w-2.5 h-2.5"
-        />
-        {{ waitingBadgeText }}
-      </span>
-    </AppTooltip>
-    <span
-      v-for="tag in todo.tags"
-      :key="tag.id"
-      class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-surface-variant/60 text-text-main border border-border"
-      :style="tag.color ? { borderColor: tag.color, color: tag.color } : undefined"
-    >
-      {{ tag.name }}
-    </span>
-    <span
-      v-for="label in externalLabels"
-      :key="label"
-      class="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-primary/10 text-primary"
-    >
-      {{ label }}
-    </span>
-    <TodoLabelsPopover
-      v-if="!readonly"
-      :todo="todo"
-      compact
-    />
-  </div>
+  <TodoCardTagsMarquee
+    v-if="hasTagItems"
+    :tags="todo.tags"
+    :external-labels="externalLabels"
+    :waiting-badge-text="waitingBadgeText"
+    :waiting-tooltip-text="waitingTooltipText"
+    :has-external-assignee="Boolean(todo.external_assignee_name)"
+    :readonly="readonly"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Calendar, CheckSquare, Clock, UserCheck, UserX } from 'lucide-vue-next';
+import { Calendar, CheckSquare, Clock } from 'lucide-vue-next';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
-import TodoLabelsPopover from '../../components/TodoLabelsPopover.vue';
+import TodoCardTagsMarquee from './TodoCardTagsMarquee.vue';
 import type { TodoDto } from '../../api';
 import {
   formatTrackedDuration,
@@ -138,6 +106,9 @@ const waitingBadgeText = computed(() => {
     ? `Bei ${props.todo.external_assignee_name}`
     : 'Nicht zugewiesen';
 });
+const hasTagItems = computed(
+  () => props.todo.tags.length > 0 || externalLabels.value.length > 0 || Boolean(waitingBadgeText.value)
+);
 const waitingTooltipText = computed(() =>
   props.todo.external_assignee_name
     ? `Ticket ist aktuell ${props.todo.external_assignee_name} zugewiesen`

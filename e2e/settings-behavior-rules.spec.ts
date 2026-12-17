@@ -54,8 +54,7 @@ test.describe('Settings Behavior Rules (Live UI Effects)', () => {
     await page.getByRole('switch', { name: 'Hinweis bei zu wenig Pausen anzeigen' }).click()
     await settingsNav.getByRole('button', { name: 'Verhalten' }).click()
     await page.getByRole('switch', { name: 'Widget bei pausierter Tätigkeit ausblenden' }).click()
-    await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
-    await expect(page.getByText(/Einstellungen.*gespeichert/i)).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('Gespeichert')
     await navigateTo(page, 'Dashboard')
 
     // Open ActiveNoteWidget
@@ -104,8 +103,7 @@ test.describe('Settings Behavior Rules (Live UI Effects)', () => {
 
     await page.getByRole('combobox').nth(1).click()
     await page.getByRole('option', { name: 'Älteste zuerst' }).click()
-    await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
-    await expect(page.getByText(/Einstellungen.*gespeichert/i)).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('Gespeichert')
     await navigateTo(page, 'Dashboard')
 
     // Now 'asc': UI & Frontend (08:30) appears BEFORE Rust Backend (10:50)!
@@ -126,8 +124,7 @@ test.describe('Settings Behavior Rules (Live UI Effects)', () => {
     await page.getByRole('switch', { name: 'Erinnerung gegen Durcharbeiten' }).click()
     await page.getByRole('switch', { name: 'Hinweis bei zu wenig Pausen anzeigen' }).click()
     await page.getByRole('switch', { name: /Sekunden/i }).first().click()
-    await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
-    await expect(page.getByText(/Einstellungen.*gespeichert/i)).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('Gespeichert')
     await navigateTo(page, 'Dashboard')
 
     // Timeline entries now display HH:mm:ss timestamps (e.g. 08:30:00)

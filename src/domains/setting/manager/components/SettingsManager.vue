@@ -1,7 +1,10 @@
 <template>
-  <div class="flex flex-col md:flex-row gap-6 items-start pb-16 relative">
+  <div
+    ref="containerRef"
+    class="flex flex-col md:flex-row gap-6 items-start pb-16 relative"
+  >
     <!-- Grouped vertical navigation sidebar -->
-    <aside class="w-full md:w-60 shrink-0 select-none md:sticky md:top-4">
+    <aside class="w-full md:w-60 shrink-0 select-none md:sticky md:top-0">
       <nav
         class="card p-2.5 space-y-3"
         aria-label="Einstellungsbereiche"
@@ -36,9 +39,9 @@
       </nav>
     </aside>
 
-    <!-- Content Card with integrated footer -->
-    <div class="flex-1 min-w-0 w-full card overflow-hidden flex flex-col">
-      <div class="flex-1 p-6 overflow-y-auto">
+    <!-- Right Content Area -->
+    <div class="flex-1 min-w-0 w-full flex flex-col gap-5">
+      <div class="min-w-0">
         <behavior-tab v-if="tab === 'behavior'" />
         <appearance-tab v-else-if="tab === 'appearance'" />
         <work-hours-tab v-else-if="tab === 'work_hours'" />
@@ -51,19 +54,38 @@
         <JiraSettingsTab v-else-if="tab === 'jira'" />
       </div>
 
-      <div class="px-6 py-3.5 border-t border-border bg-surface-variant/30 flex items-center justify-between gap-4 flex-wrap shrink-0">
+      <div class="px-1 pt-3 border-t border-border/60 flex items-center justify-between gap-4 flex-wrap">
         <span class="text-[11px] text-text-muted">
-          {{ footerHint }}
+          Alle Änderungen werden automatisch gespeichert.
         </span>
-        <AppButton
-          variant="primary"
-          size="md"
-          :loading="loading"
-          @click="handleSave"
+        <span
+          role="status"
+          aria-live="polite"
+          :class="[
+            'inline-flex items-center gap-1.5 text-[11px] font-medium transition-opacity duration-200',
+            saveState === 'saving'
+              ? 'text-text-muted'
+              : saveState === 'saved'
+                ? 'text-success'
+                : saveState === 'error'
+                  ? 'text-danger'
+                  : 'opacity-0 pointer-events-none',
+          ]"
         >
-          <Save class="w-4 h-4 mr-1.5" />
-          Einstellungen speichern
-        </AppButton>
+          <Loader2
+            v-if="saveState === 'saving'"
+            class="w-3.5 h-3.5 animate-spin"
+          />
+          <Check
+            v-else-if="saveState === 'saved'"
+            class="w-3.5 h-3.5"
+          />
+          <AlertCircle
+            v-else-if="saveState === 'error'"
+            class="w-3.5 h-3.5"
+          />
+          <span>{{ saveStatusLabel }}</span>
+        </span>
       </div>
     </div>
 
@@ -84,12 +106,14 @@
 import { computed, onMounted, ref, watch, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import {
+  AlertCircle,
+  Check,
   Clock,
   FileBarChart2,
   GitBranch,
+  Loader2,
   Palette,
   RefreshCw,
-  Save,
   SlidersHorizontal,
   Ticket,
 } from 'lucide-vue-next'
@@ -101,17 +125,10 @@ import ReportingTab from './tabs/ReportingTab.vue'
 import IntegrationsSyncTab from './tabs/IntegrationsSyncTab.vue'
 import GitLabSettingsTab from '../../../gitlab/settings_tab/components/GitLabSettingsTab.vue'
 import JiraSettingsTab from '../../../jira/settings_tab/components/JiraSettingsTab.vue'
-import AppButton from '../../../../shared/ui/AppButton.vue'
-
-interface NavItem {
-  value: string
-  label: string
-  icon: Component
-}
 
 interface NavGroup {
   label: string
-  items: NavItem[]
+  items: { value: string; label: string; icon: Component }[]
 }
 
 const navGroups: NavGroup[] = [
@@ -146,22 +163,26 @@ const resolveTab = (raw: unknown): string =>
   typeof raw === 'string' && validTabs.includes(raw) ? raw : 'behavior'
 
 const tab = ref(resolveTab(route.query.tab))
-const { loading, loadSettings, saveSettings } = useSettings()
+const containerRef = ref<HTMLElement | null>(null)
+const { saveState, lastSaveError, loadSettings } = useSettings()
+
+watch(tab, () => {
+  containerRef.value?.closest('main')?.scrollTo({ top: 0 })
+})
 
 watch(
   () => route.query.tab,
   (nextTab) => {
-    if (typeof nextTab === 'string' && validTabs.includes(nextTab)) {
-      tab.value = nextTab
-    }
+    if (typeof nextTab === 'string' && validTabs.includes(nextTab)) tab.value = nextTab
   }
 )
 
-const footerHint = computed(() =>
-  tab.value === 'integrations_sync' || tab.value === 'gitlab' || tab.value === 'jira'
-    ? 'Verbindungen, Lanes & Sync-Schalter werden direkt übernommen.'
-    : 'Änderungen werden beim Klick auf „Einstellungen speichern“ übernommen.'
-)
+const saveStatusLabel = computed(() => {
+  if (saveState.value === 'saving') return 'Speichert…'
+  if (saveState.value === 'saved') return 'Gespeichert'
+  if (saveState.value === 'error') return lastSaveError.value || 'Fehler beim Speichern'
+  return ''
+})
 
 const toastVisible = ref(false)
 const toastText = ref('')
@@ -171,25 +192,14 @@ const showToast = (text: string, color: string = 'success') => {
   toastText.value = text
   toastColor.value = color
   toastVisible.value = true
-  setTimeout(() => {
-    toastVisible.value = false
-  }, 3000)
+  setTimeout(() => { toastVisible.value = false }, 3000)
 }
 
-const handleSave = async () => {
-  const success = await saveSettings()
-  if (success) {
-    window.dispatchEvent(new Event('gitlab-settings-updated'))
-    showToast('Einstellungen gespeichert')
-  } else {
-    showToast('Fehler beim Speichern', 'error')
-  }
-}
+watch(saveState, (state) => {
+  if (state === 'error') showToast(lastSaveError.value || 'Fehler beim Speichern', 'error')
+})
 
 onMounted(async () => {
-  const success = await loadSettings()
-  if (!success) {
-    showToast('Fehler beim Laden der Einstellungen', 'error')
-  }
+  if (!(await loadSettings())) showToast('Fehler beim Laden der Einstellungen', 'error')
 })
 </script>

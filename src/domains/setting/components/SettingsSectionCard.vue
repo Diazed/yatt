@@ -1,5 +1,5 @@
 <template>
-  <section class="rounded-xl border border-border bg-surface-variant/25 overflow-hidden">
+  <section class="card overflow-hidden">
     <div class="px-4 py-3 border-b border-border/70 bg-surface-variant/35 flex items-center justify-between gap-3 flex-wrap">
       <div class="flex items-center gap-2.5 min-w-0">
         <div

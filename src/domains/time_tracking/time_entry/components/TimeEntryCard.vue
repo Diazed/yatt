@@ -5,15 +5,14 @@
       <TimeDisplay :entry="entry" />
     </div>
 
-    <!-- Timeline dot and continuous vertical rail -->
-    <div class="relative flex flex-col items-center w-4 shrink-0">
-      <div class="w-0.5 flex-1 bg-border/70 group-first:bg-transparent" />
-      <div
-        :class="['w-3 h-3 rounded-full border-2 border-surface shrink-0 z-10 transition-transform group-hover:scale-125', !entry.end_time ? 'ring-4 ring-primary/25' : 'shadow-xs']"
-        :style="{ backgroundColor: entry.activity_color || 'var(--color-primary)' }"
-      />
-      <div class="w-0.5 flex-1 bg-border/70 group-last:bg-transparent" />
-    </div>
+    <TimeEntryRail
+      :color="entry.activity_color"
+      :is-running="!entry.end_time"
+      :is-first="isFirst"
+      :is-last="isLast"
+      :has-gap-above="hasGapAbove"
+      :has-gap-below="hasGapBelow"
+    />
 
     <!-- Entry Card -->
     <div class="flex-1 pb-3 group-last:pb-0 min-w-0">
@@ -169,6 +168,7 @@ import type { TimelineEntryDto } from '../../api';
 import { useSettings } from '../../../setting/composables/useSettings';
 import { computeNetWorkedSeconds, computePauseSeconds, formatDurationDisplay, parseUtcMs } from '../../composables/timeDurationHelpers';
 import TimeDisplay from './TimeDisplay.vue';
+import TimeEntryRail from './TimeEntryRail.vue';
 import TimeEntryEditDialog from './TimeEntryEditDialog.vue';
 import TimeEntryActionsMenu from './TimeEntryActionsMenu.vue';
 import AppContextMenu from '../../../../shared/ui/AppContextMenu.vue';
@@ -176,7 +176,10 @@ import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
 import DynamicLucideIcon from '../../../../shared/ui/DynamicLucideIcon.vue';
 import { CalendarClock, Coffee, FileText, Pause } from 'lucide-vue-next';
 
-const props = defineProps<{ entry: TimelineEntryDto; allEntries?: TimelineEntryDto[] }>();
+const props = withDefaults(
+  defineProps<{ entry: TimelineEntryDto; allEntries?: TimelineEntryDto[]; isFirst?: boolean; isLast?: boolean; hasGapAbove?: boolean; hasGapBelow?: boolean }>(),
+  { allEntries: undefined, isFirst: false, isLast: false, hasGapAbove: false, hasGapBelow: false }
+);
 const emit = defineEmits(['updated', 'insert-after']);
 
 const { settings } = useSettings();
@@ -187,11 +190,7 @@ const nowMs = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
 
 const hasPrimaryItem = computed(() => Boolean(props.entry.todo_title || props.entry.meeting_name));
-const topBreadcrumb = computed(() =>
-  hasPrimaryItem.value
-    ? [props.entry.project_name, props.entry.activity_name].filter(Boolean).join(' / ')
-    : props.entry.project_name || ''
-);
+const topBreadcrumb = computed(() => (hasPrimaryItem.value ? [props.entry.project_name, props.entry.activity_name].filter(Boolean).join(' / ') : props.entry.project_name || ''));
 
 const openTodo = () => {
   if (!props.entry.todo_id) return;
@@ -204,12 +203,8 @@ const tagStyle = (color: string | null) => ({
   color: color || 'var(--color-text-main)',
 });
 
-const pauseBreakdown = computed(() =>
-  computePauseSeconds(props.entry.pauses, nowMs.value, props.entry.end_time ? parseUtcMs(props.entry.end_time) : undefined)
-);
-const formattedWorkedDuration = computed(() =>
-  formatDurationDisplay(computeNetWorkedSeconds(props.entry, nowMs.value), showSeconds.value)
-);
+const pauseBreakdown = computed(() => computePauseSeconds(props.entry.pauses, nowMs.value, props.entry.end_time ? parseUtcMs(props.entry.end_time) : undefined));
+const formattedWorkedDuration = computed(() => formatDurationDisplay(computeNetWorkedSeconds(props.entry, nowMs.value), showSeconds.value));
 
 onMounted(() => { timer = setInterval(() => { nowMs.value = Date.now(); }, 1000); });
 onUnmounted(() => { if (timer) clearInterval(timer); });

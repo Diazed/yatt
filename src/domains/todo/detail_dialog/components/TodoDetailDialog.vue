@@ -6,7 +6,8 @@
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity" />
       <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 w-[94vw] max-w-4xl max-h-[86vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden flex flex-col focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 w-[94vw] max-w-5xl max-h-[86vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden flex flex-col focus:outline-none"
+        @open-auto-focus.prevent
         @keydown.ctrl.enter.prevent="isEditing && handleSave()"
       >
         <TodoDetailHeader
@@ -15,7 +16,7 @@
         />
 
         <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
-          <div class="flex-1 p-6 md:overflow-y-auto space-y-4 min-w-0">
+          <div class="flex-1 p-6 md:overflow-y-auto space-y-5 min-w-0">
             <TodoGitLabInfoBanner
               v-if="currentTodo && isExternalTodo(currentTodo)"
               :todo="currentTodo"
@@ -24,7 +25,7 @@
 
             <h2
               v-if="!isEditing"
-              class="text-lg font-semibold text-text-main break-words"
+              class="text-xl font-bold tracking-tight text-text-main leading-snug break-words"
             >
               {{ title || 'Ohne Titel' }}
             </h2>
@@ -33,18 +34,22 @@
               v-model="title"
               type="text"
               placeholder="Was muss erledigt werden?"
-              class="w-full bg-transparent text-lg font-semibold text-text-main placeholder:text-text-muted/50 outline-none"
+              class="w-full bg-transparent text-xl font-bold tracking-tight text-text-main placeholder:text-text-muted/50 outline-none"
             >
             <CollapsibleSection
               v-model="descExpanded"
               title="Beschreibung"
             >
-              <MarkdownPreview
+              <div
                 v-if="!isEditing"
-                :content="description"
-                :resolve-image-url="resolveImageUrl"
-                empty-text="Keine Beschreibung vorhanden."
-              />
+                class="rounded-xl bg-surface-variant/30 border border-border/50 px-4 py-3.5"
+              >
+                <MarkdownPreview
+                  :content="description"
+                  :resolve-image-url="resolveImageUrl"
+                  empty-text="Keine Beschreibung vorhanden."
+                />
+              </div>
               <MarkdownEditor
                 v-else
                 v-model="description"

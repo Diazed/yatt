@@ -150,6 +150,60 @@
   .todo-expand > div {
     overflow: hidden;
   }
+
+  /* Smooth premium hover border & elevation for Todo cards */
+  .todo-card-hover {
+    border-color: var(--color-border);
+    transition:
+      border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .todo-card-hover::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--color-primary) 55%, transparent) 0%,
+      color-mix(in srgb, var(--color-primary) 18%, transparent) 45%,
+      color-mix(in srgb, var(--color-primary) 35%, transparent) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .todo-card-hover:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border));
+    background-color: color-mix(in srgb, var(--color-surface-hover) 32%, var(--color-surface));
+    box-shadow:
+      0 6px 18px -6px color-mix(in srgb, var(--color-primary) 24%, transparent),
+      0 2px 6px -1px rgba(0, 0, 0, 0.14),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+    transform: translateY(-1px);
+  }
+
+  .todo-card-hover:hover::before {
+    opacity: 1;
+  }
+
+  .todo-card-hover:active {
+    transform: translateY(0);
+    transition-duration: 120ms;
+  }
 }
 
 /* Vue TransitionGroup for Todo Cards & Rows */
@@ -258,9 +312,15 @@
 
   .todo-strike,
   .todo-expand,
+  .todo-card-hover,
+  .todo-card-hover::before,
   .todo-list-move,
   .todo-list-enter-active,
   .todo-list-leave-active {
     transition: none !important;
+  }
+
+  .todo-card-hover:hover {
+    transform: none !important;
   }
 }

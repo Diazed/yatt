@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref } from 'vue'
 import * as E from 'fp-ts/Either'
 import {
   getGitLabConnections,
@@ -7,25 +7,11 @@ import {
 } from '../../../gitlab/api'
 import { getJiraConnections, getJiraProjects } from '../../../jira/api'
 import { syncAllIntegrations } from '../../../todo/api'
-import { setSetting } from '../../api'
 import { useSettings } from '../../composables/useSettings'
 
-const EVENT_SETTINGS_UPDATED = 'gitlab-settings-updated'
 const EVENT_TODOS_UPDATED = 'todos-updated'
 const EVENT_GITLAB_REPOS_UPDATED = 'gitlab-repos-updated'
 const EVENT_JIRA_PROJECTS_UPDATED = 'jira-projects-updated'
-
-async function persistSettingValue(
-  settings: Ref<Record<string, string>>,
-  key: string,
-  value: string
-) {
-  settings.value[key] = value
-  const res = await setSetting(key, value)()
-  if (E.isRight(res)) {
-    window.dispatchEvent(new Event(EVENT_SETTINGS_UPDATED))
-  }
-}
 
 export function useIntegrationsSyncSettings() {
   const { settings } = useSettings()
@@ -42,18 +28,14 @@ export function useIntegrationsSyncSettings() {
   const syncIntervalMinutes = computed({
     get: () => settings.value.gitlab_sync_interval_minutes ?? '15',
     set: (val: string) => {
-      void persistSettingValue(settings, 'gitlab_sync_interval_minutes', val)
+      settings.value.gitlab_sync_interval_minutes = val
     },
   })
 
   const syncOnStartup = computed({
     get: () => settings.value.gitlab_sync_on_startup !== 'false',
     set: (val: boolean) => {
-      void persistSettingValue(
-        settings,
-        'gitlab_sync_on_startup',
-        val ? 'true' : 'false'
-      )
+      settings.value.gitlab_sync_on_startup = val ? 'true' : 'false'
     },
   })
 

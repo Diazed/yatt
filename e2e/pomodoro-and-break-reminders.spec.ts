@@ -30,7 +30,7 @@ test.describe('Pomodoro & BreakReminderBanner', () => {
     await page.getByPlaceholder('25', { exact: true }).fill('1')
     await page.getByPlaceholder('5', { exact: true }).fill('1')
     await page.getByPlaceholder('4', { exact: true }).fill('2')
-    await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
+    await expect(page.getByRole('status')).toContainText('Gespeichert')
 
     await navigateTo(page, 'Dashboard')
 
@@ -139,7 +139,7 @@ test.describe('Pomodoro & BreakReminderBanner', () => {
     await page.getByPlaceholder('5', { exact: true }).fill('1')
     await page.getByPlaceholder('15', { exact: true }).fill('2')
     await page.getByPlaceholder('4', { exact: true }).fill('2')
-    await page.getByRole('button', { name: 'Einstellungen speichern' }).click()
+    await expect(page.getByRole('status')).toContainText('Gespeichert')
     await navigateTo(page, 'Dashboard')
 
     await activeTimerBar(page).getByRole('button', { name: 'Pomodoro starten' }).click()

@@ -95,8 +95,7 @@
       <SettingsToggleRow
         v-model="useWindowsAccent"
         label="Windows-Akzentfarbe verwenden"
-        description="Überschreibt die Primärfarbe des ausgewählten Themes automatisch mit deiner System-Akzentfarbe."
-        info="Gilt für Schaltflächen, aktive Markierungen und Fokus-Elemente."
+        info="Überschreibt die Primärfarbe des ausgewählten Themes für Schaltflächen, aktive Markierungen und Fokus-Elemente."
       />
     </SettingsSectionCard>
   </div>

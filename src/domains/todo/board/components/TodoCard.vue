@@ -1,7 +1,7 @@
 <template>
   <div
     :class="[
-      'relative group rounded-lg border bg-surface px-2.5 py-2 shadow-xs transition-all duration-150 select-none',
+      'relative group rounded-lg border bg-surface px-2.5 py-2 shadow-xs transition-[border-color,box-shadow,background-color,opacity,transform] duration-300 ease-out select-none',
       todo.is_timer_running && !isOverlay && 'activity-card-running',
       cursorClass,
       cardStateClass,
@@ -181,7 +181,7 @@ const cardStateClass = computed(() => {
   if (completing.value) return 'border-success/50 bg-success/5';
   if (props.todo.is_timer_running) return 'border-transparent';
   if (waitingForOthers.value) return 'border-dashed border-warning/45 bg-surface-variant/25 opacity-70 hover:opacity-95 hover:border-warning/70';
-  return 'border-border hover:border-primary/50 hover:shadow-sm';
+  return 'todo-card-hover';
 });
 watch(isDone, (done) => { if (done) completing.value = false; });
 onBeforeUnmount(() => { if (completeTimer) clearTimeout(completeTimer); });

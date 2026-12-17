@@ -31,12 +31,12 @@
         >
           <div class="flex items-center justify-between flex-1 min-w-0">
             <div class="flex items-center gap-4 flex-1 min-w-0">
-              <div class="flex items-center gap-2 font-bold text-sm text-text-main w-32 shrink-0">
-                <Calendar class="w-4 h-4 text-primary" />
-                <span>{{ group.date }}</span>
+              <div class="flex items-center gap-2 font-bold text-sm text-text-main min-w-40 shrink-0 whitespace-nowrap">
+                <Calendar class="w-4 h-4 text-primary shrink-0" />
+                <span class="whitespace-nowrap">{{ group.date }}</span>
               </div>
 
-              <div class="flex-1 mx-2">
+              <div class="flex-1 min-w-0 mx-2">
                 <daily-progress-bar
                   :entries="group.entries"
                   :date="group.dateObj"
@@ -94,10 +94,14 @@
           class="px-5 py-4 bg-surface/50"
         >
           <time-entry-card
-            v-for="entry in group.entries"
+            v-for="(entry, idx) in group.entries"
             :key="entry.id"
             :entry="entry"
             :all-entries="flatEntries"
+            :is-first="idx === 0"
+            :is-last="idx === group.entries.length - 1"
+            :has-gap-above="idx > 0 && hasTimelineGapBetween(group.entries[idx - 1], entry, sortOrder)"
+            :has-gap-below="idx < group.entries.length - 1 && hasTimelineGapBetween(entry, group.entries[idx + 1], sortOrder)"
             @insert-after="handleInsertAfter"
             @updated="loadTimeline"
           />
@@ -121,7 +125,7 @@ import AppTooltip from '../../../shared/ui/AppTooltip.vue'
 import { getTimelineEntries, type TimelineEntryDto } from '../api'
 import { useSettings } from '../../setting/composables/useSettings'
 import { formatDurationDisplay, parseUtcMs } from '../composables/timeDurationHelpers'
-import { buildTimelineGroups, type TimelineEntryGroup } from '../time_entry/composables/entryTimelineHelpers'
+import { buildTimelineGroups, hasTimelineGapBetween, type TimelineEntryGroup } from '../time_entry/composables/entryTimelineHelpers'
 import TimeEntryCard from '../time_entry/components/TimeEntryCard.vue'
 import TimeEntryCreateDialog from '../time_entry/components/TimeEntryCreateDialog.vue'
 import DailyProgressBar from './DailyProgressBar.vue'
@@ -134,13 +138,8 @@ const expandedGroups = ref<Set<string>>(new Set(['Heute']))
 const flatEntries = ref<TimelineEntryDto[]>([])
 const createDialogRef = ref<InstanceType<typeof TimeEntryCreateDialog> | null>(null)
 
-const groupedEntries = computed(() =>
-  buildTimelineGroups(
-    flatEntries.value,
-    nowMs.value,
-    settings.value.timeline_sort_order === 'asc' ? 'asc' : 'desc'
-  )
-)
+const sortOrder = computed<'asc' | 'desc'>(() => (settings.value.timeline_sort_order === 'asc' ? 'asc' : 'desc'))
+const groupedEntries = computed(() => buildTimelineGroups(flatEntries.value, nowMs.value, sortOrder.value))
 
 const isGroupExpanded = (date: string) => expandedGroups.value.has(date)
 

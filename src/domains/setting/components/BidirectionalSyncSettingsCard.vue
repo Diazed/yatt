@@ -1,5 +1,5 @@
 <template>
-  <section class="rounded-xl border border-border bg-surface-variant/25 overflow-hidden">
+  <section class="card overflow-hidden">
     <button
       type="button"
       class="w-full px-4 py-3 bg-surface-variant/35 hover:bg-surface-hover/50 transition flex items-center justify-between gap-3 text-left cursor-pointer"

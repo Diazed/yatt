@@ -124,7 +124,7 @@ watch(
   () => props.open,
   (opened) => {
     if (opened && isTauriRuntime()) {
-      void showFromTray()();
+      void showFromTray(effectivePriority.value === 'urgent')();
     }
   },
   { immediate: true }

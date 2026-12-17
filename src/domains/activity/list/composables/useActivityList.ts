@@ -42,16 +42,20 @@ const dispatchAndReload = async (
   await reloadActiveEntry()
 }
 
+const stopCurrentTimer = async (
+  reloadActiveEntry: () => Promise<void>
+): Promise<void> => {
+  const result = await stopActiveTimeEntry()()
+  if (E.isRight(result)) await dispatchAndReload(TIMER_STOPPED_EVENT, reloadActiveEntry)
+}
+
 const handleRunningActivityClick = async (
   entry: TimelineEntryDto,
   reloadActiveEntry: () => Promise<void>
 ): Promise<void> => {
   const behavior = await resolveClickBehavior()
   if (behavior === 'stop') {
-    const result = await stopActiveTimeEntry()()
-    if (E.isRight(result)) {
-      await dispatchAndReload(TIMER_STOPPED_EVENT, reloadActiveEntry)
-    }
+    await stopCurrentTimer(reloadActiveEntry)
     return
   }
 
@@ -115,6 +119,8 @@ export function useActivityList(props: {
     return activeEntry.value.pauses.some((p: Pause) => p.end_time === null)
   }
 
+  const stopActivityTimer = () => stopCurrentTimer(loadActiveEntry)
+
   const toggleActivityTimer = async (activityId: string): Promise<void> => {
     if (isActivityRunning(activityId) && activeEntry.value) {
       await handleRunningActivityClick(activeEntry.value, loadActiveEntry)
@@ -135,13 +141,8 @@ export function useActivityList(props: {
     }
   )
 
-  const handleProjectsUpdated = (): void => {
-    void loadProjects()
-  }
-
-  const handleActivitiesUpdated = (): void => {
-    void loadActivities()
-  }
+  const handleProjectsUpdated = (): void => { void loadProjects() }
+  const handleActivitiesUpdated = (): void => { void loadActivities() }
 
   onMounted(() => {
     loadProjects()
@@ -165,5 +166,6 @@ export function useActivityList(props: {
     isActivityRunning,
     isActivityPaused,
     toggleActivityTimer,
+    stopActivityTimer,
   }
 }

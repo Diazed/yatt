@@ -45,10 +45,7 @@
       <!-- Progress bar track -->
       <div
         class="w-full bg-border/40 rounded-full flex overflow-hidden shadow-inner"
-        :style="{
-          height: slim ? '6px' : '10px',
-          '--segment-accent': activeSegmentColor || undefined,
-        }"
+        :style="{ height: slim ? '6px' : '10px' }"
       >
         <div
           v-if="segments.length > 0"
@@ -76,11 +73,6 @@
             />
           </AppTooltip>
         </div>
-        <div
-          v-if="activeSegmentColor"
-          class="progress-active-spill"
-          aria-hidden="true"
-        />
       </div>
     </div>
 
@@ -116,7 +108,7 @@ import {
 import { computeNetWorkedSeconds, formatDurationDisplay } from '../composables/timeDurationHelpers';
 import * as E from 'fp-ts/Either';
 import moment from 'moment';
-import './dailyProgressBarAurora.css';
+import './dailyProgressBarActive.css';
 
 const props = defineProps<{
   entries?: TimelineEntryDto[];

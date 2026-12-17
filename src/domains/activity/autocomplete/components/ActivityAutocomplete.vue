@@ -1,17 +1,26 @@
 <template>
   <div class="relative w-full">
-    <label
-      v-if="label"
-      class="block text-xs font-medium text-text-muted mb-1.5 select-none"
+    <div
+      v-if="label || info"
+      class="flex items-center gap-1.5 mb-1.5"
     >
-      {{ label }}
-    </label>
+      <label
+        v-if="label"
+        class="block text-xs font-medium text-text-muted select-none"
+      >
+        {{ label }}
+      </label>
+      <AppInfoHint
+        v-if="info"
+        :text="info"
+      />
+    </div>
 
     <div class="relative flex items-center">
       <input
         v-model="searchTerm"
         type="text"
-        :placeholder="selectedActivityLabel || label || 'Tätigkeit suchen...'"
+        :placeholder="selectedActivityLabel || emptyOptionLabel || placeholder || label || 'Tätigkeit suchen...'"
         class="input-text pr-8"
         @focus="isOpen = true"
         @blur="isOpen = false"
@@ -34,9 +43,21 @@
 
     <!-- Dropdown results -->
     <div
-      v-if="isOpen && filteredActivities.length > 0"
+      v-if="isOpen && (emptyOptionLabel || filteredActivities.length > 0)"
       class="absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto rounded-xl bg-surface border border-border shadow-2xl z-50 py-1"
     >
+      <button
+        v-if="emptyOptionLabel"
+        type="button"
+        :class="[
+          'w-full px-3.5 py-2 text-left hover:bg-surface-hover flex items-center gap-1.5 transition cursor-pointer text-xs',
+          filteredActivities.length > 0 && 'border-b border-border/60',
+          !internalValue ? 'text-primary font-semibold' : 'text-text-main font-medium',
+        ]"
+        @mousedown.prevent="clear"
+      >
+        <span>{{ emptyOptionLabel }}</span>
+      </button>
       <button
         v-for="activity in filteredActivities"
         :key="activity.id"
@@ -67,6 +88,7 @@ import { getAllActivities, type Activity } from '../../api';
 import { getProjects, type Project } from '../../../project/api';
 import * as E from 'fp-ts/Either';
 import { X, ChevronDown } from 'lucide-vue-next';
+import AppInfoHint from '../../../../shared/ui/AppInfoHint.vue';
 
 interface ActivityWithProject extends Activity {
   projectName: string;
@@ -76,12 +98,18 @@ const props = withDefaults(
   defineProps<{
     modelValue?: string | null;
     label?: string;
+    info?: string;
+    placeholder?: string;
+    emptyOptionLabel?: string;
     clearable?: boolean;
     className?: string;
   }>(),
   {
     modelValue: null,
     label: 'Tätigkeit suchen...',
+    info: undefined,
+    placeholder: undefined,
+    emptyOptionLabel: undefined,
     clearable: true,
     className: '',
   }

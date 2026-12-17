@@ -59,6 +59,7 @@ import { useAppTheme } from './domains/setting/composables/useAppTheme'
 import { useSettings } from './domains/setting/composables/useSettings'
 import { useActiveTimerState } from './domains/time_tracking/composables/useActiveTimerState'
 import { useTrayMenuSync } from './domains/time_tracking/composables/useTrayMenuSync'
+import { runAutoStartTracking } from './domains/time_tracking/composables/useAutoStartTracking'
 import { useGlobalShortcuts } from './shared/composables/useGlobalShortcuts'
 
 const { hasActiveTimer } = useActiveTimerState()
@@ -109,13 +110,14 @@ useGlobalShortcuts({
 })
 
 const { initTheme } = useAppTheme()
-const { loadSettings } = useSettings()
+const { settings, loadSettings } = useSettings()
 const { checkUpdates } = useAppUpdater()
 
 onMounted(async () => {
   const meetingStore = useMeetingStore()
   meetingStore.loadMeetings()
   await loadSettings()
+  await runAutoStartTracking(settings.value)
   await initTheme()
   window.setTimeout(() => {
     void checkUpdates(true)

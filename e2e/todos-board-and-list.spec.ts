@@ -219,4 +219,56 @@ test.describe('Todos View (Board, List, Detail Dialog & Status Columns)', () => 
 
     assertNoErrors()
   })
+
+  test('overflowing tags on a board card stay single-line and scroll seamlessly on hover', async ({
+    page,
+  }) => {
+    const assertNoErrors = attachErrorGuard(page)
+    await gotoApp(page)
+    await navigateTo(page, 'Todos')
+
+    await page.evaluate(() => {
+      const state = window.__YATT_DEV_MOCK__?.getState()
+      const todo = state?.todos.find((t) => t.id === 'todo-2') as
+        | { gitlab_labels?: string[] }
+        | undefined
+      if (todo) {
+        todo.gitlab_labels = [
+          'Backend',
+          'Performance',
+          'CSV-Export',
+          'High-Priority',
+          'Database-Query',
+          'Customer-Request',
+        ]
+      }
+      window.dispatchEvent(new Event('todos-updated'))
+    })
+
+    const card = page.locator('[data-todo-card-id="todo-2"]')
+    const marquee = card.locator('.todo-tags-marquee')
+    const track = card.locator('.todo-tags-marquee-track')
+
+    await expect(marquee).toHaveClass(/todo-tags-marquee--overflowing/)
+    await expect(marquee).toHaveClass(/todo-tags-marquee--interactive/)
+    await expect(marquee.locator('[aria-hidden="true"]')).toHaveCount(1)
+    await expect(card.getByRole('button', { name: 'Labels bearbeiten' })).toHaveCount(0)
+
+    // Single-line height check (tags do not wrap vertically)
+    const box = await marquee.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box!.height).toBeLessThan(28)
+
+    // At rest, marquee animation is not running
+    const restAnim = await track.evaluate((el) => getComputedStyle(el).animationName)
+    expect(restAnim).toBe('none')
+
+    // On card hover, seamless marquee animation starts
+    await card.hover()
+    await expect
+      .poll(async () => track.evaluate((el) => getComputedStyle(el).animationName))
+      .toBe('todo-tags-marquee')
+
+    assertNoErrors()
+  })
 })

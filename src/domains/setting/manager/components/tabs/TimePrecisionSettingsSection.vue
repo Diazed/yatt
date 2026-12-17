@@ -1,14 +1,13 @@
 <template>
   <SettingsSectionCard
     title="Zeitdarstellung"
-    description="Sekunden werden immer sekundengenau gespeichert und berechnet."
     :icon="Timer"
     no-padding
   >
     <SettingsToggleRow
       v-model="showSeconds"
-      label="Sekunden in Zeitanzeigen & Zeitfeldern anzeigen"
-      description="Steuert, ob :ss bzw. Xs in Zeitanzeigen und Zeitfeldern sichtbar ist."
+      label="Sekunden anzeigen"
+      description="Zeigt Sekunden bei Uhrzeiten und Zeitspannen mit an."
     />
   </SettingsSectionCard>
 </template>

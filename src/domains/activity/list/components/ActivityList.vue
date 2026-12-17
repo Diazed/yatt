@@ -41,7 +41,8 @@
 
           <div
             :class="[
-              'card activity-card relative h-full px-3 py-2.5 min-w-0 overflow-hidden cursor-pointer flex flex-col justify-between transition-all duration-200 select-none',
+              'card activity-card group relative h-full px-3 py-2.5 min-w-0 overflow-hidden cursor-pointer flex flex-col justify-between transition-all duration-200 select-none',
+              getTodoCount(activity.id) > 0 && 'min-h-[64px]',
               activity.color && !isActivityRunning(activity.id) && 'activity-card-colored',
               isActivityRunning(activity.id)
                 ? 'activity-card-running'
@@ -50,21 +51,20 @@
             :style="{ borderTopWidth: '3px' }"
             @click="handleActivityClick(activity)"
           >
-            <!-- Inner Aurora Ribbons & Frosted Glass Surface -->
-            <div
-              v-if="isActivityRunning(activity.id)"
-              class="activity-aurora-inner"
-              aria-hidden="true"
-            >
-              <span class="activity-aurora-ribbon activity-aurora-ribbon-1" />
-              <span class="activity-aurora-ribbon activity-aurora-ribbon-2" />
-              <span class="activity-aurora-ribbon activity-aurora-ribbon-3" />
-            </div>
-            <div
-              v-if="isActivityRunning(activity.id)"
-              class="activity-glass-layer"
-              aria-hidden="true"
-            />
+            <template v-if="isActivityRunning(activity.id)">
+              <div
+                class="activity-aurora-inner"
+                aria-hidden="true"
+              >
+                <span class="activity-aurora-ribbon activity-aurora-ribbon-1" />
+                <span class="activity-aurora-ribbon activity-aurora-ribbon-2" />
+                <span class="activity-aurora-ribbon activity-aurora-ribbon-3" />
+              </div>
+              <div
+                class="activity-glass-layer"
+                aria-hidden="true"
+              />
+            </template>
 
             <!-- Activity Header & Project Breadcrumb -->
             <div class="relative z-10 flex items-start justify-between gap-2">
@@ -116,7 +116,7 @@
             <!-- Custom fields & active todo (compact footer) -->
             <div
               v-if="(activity.custom_fields && activity.custom_fields.length > 0) || (isActivityRunning(activity.id) && activeEntry?.todo_title)"
-              class="relative z-10 mt-1.5 flex items-center gap-1.5 flex-wrap min-w-0"
+              class="relative z-10 mt-1.5 pr-7 flex items-center gap-1.5 flex-wrap min-w-0"
             >
               <span
                 v-for="field in activity.custom_fields"
@@ -133,6 +133,13 @@
                 :gitlab-iid="activeEntry.todo_gitlab_iid"
               />
             </div>
+
+            <ActivityCardTimerButton
+              :is-running="isActivityRunning(activity.id)"
+              :has-todos="getTodoCount(activity.id) > 0"
+              @start-timer="toggleActivityTimer(activity.id)"
+              @stop-timer="stopActivityTimer()"
+            />
           </div>
         </div>
       </AppContextMenu>
@@ -153,6 +160,7 @@ import './activityCardAurora.css';
 import { useRouter } from 'vue-router';
 import { useActivityList } from '../composables/useActivityList';
 import type { Activity } from '../../api';
+import ActivityCardTimerButton from './ActivityCardTimerButton.vue';
 import TodoBadge from '../../../time_tracking/components/TodoBadge.vue';
 import AppContextMenu from '../../../../shared/ui/AppContextMenu.vue';
 import AppTooltip from '../../../../shared/ui/AppTooltip.vue';
@@ -160,23 +168,12 @@ import type { ContextMenuEntry } from '../../../../shared/ui/contextMenuTypes';
 import DynamicLucideIcon from '../../../../shared/ui/DynamicLucideIcon.vue';
 import { CheckSquare, History, Layers, Play, Settings2, Square } from 'lucide-vue-next';
 
-const props = defineProps<{
-  projectId?: string;
-  isRecent?: boolean;
-  todoCounts?: Record<string, number>;
-}>();
-
-const emit = defineEmits<{
-  (e: 'open-activity', activity: Activity): void;
-}>();
+const props = defineProps<{ projectId?: string; isRecent?: boolean; todoCounts?: Record<string, number> }>();
+const emit = defineEmits<{ (e: 'open-activity', activity: Activity): void }>();
 
 const {
-  activities,
-  activeEntry,
-  getProjectName,
-  isActivityRunning,
-  isActivityPaused,
-  toggleActivityTimer,
+  activities, activeEntry, getProjectName, isActivityRunning, isActivityPaused,
+  toggleActivityTimer, stopActivityTimer,
 } = useActivityList(props);
 
 const router = useRouter();

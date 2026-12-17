@@ -41,7 +41,6 @@ import { Columns3 } from 'lucide-vue-next'
 import AppInfoHint from '../../../shared/ui/AppInfoHint.vue'
 import AppSelect, { type AppSelectOption } from '../../../shared/ui/AppSelect.vue'
 import { getTodoStatuses, type TodoStatus } from '../../todo/api'
-import { setSetting } from '../api'
 import { useSettings } from '../composables/useSettings'
 import SettingsSectionCard from './SettingsSectionCard.vue'
 
@@ -85,7 +84,6 @@ const getFieldValue = (key: string): string => {
 
 const setFieldValue = (key: string, value: string) => {
   settings.value[key] = value
-  void setSetting(key, value)()
 }
 
 onMounted(async () => {

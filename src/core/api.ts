@@ -56,8 +56,8 @@ export const hideToTray = (): TE.TaskEither<AppError, void> => {
   return invokeTask<void>('hide_to_tray')
 }
 
-export const showFromTray = (): TE.TaskEither<AppError, void> => {
-  return invokeTask<void>('show_from_tray')
+export const showFromTray = (urgent = false): TE.TaskEither<AppError, void> => {
+  return invokeTask<void>('show_from_tray', { urgent })
 }
 
 export const isAutostartEnabled = (): TE.TaskEither<AppError, boolean> => {

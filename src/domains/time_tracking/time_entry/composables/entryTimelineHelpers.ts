@@ -90,3 +90,14 @@ export const buildTimelineGroups = (
 
   return groups
 }
+
+export const hasTimelineGapBetween = (
+  topEntry: TimelineEntryDto,
+  bottomEntry: TimelineEntryDto,
+  sortOrder: 'asc' | 'desc'
+): boolean => {
+  const earlier = sortOrder === 'asc' ? topEntry : bottomEntry
+  const later = sortOrder === 'asc' ? bottomEntry : topEntry
+  if (!earlier.end_time) return false
+  return parseUtcMs(later.start_time) - parseUtcMs(earlier.end_time) >= 60_000
+}

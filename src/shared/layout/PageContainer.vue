@@ -21,6 +21,6 @@ const props = withDefaults(
 const containerClasses = computed(() => [
   'flex-1 w-full h-full mx-auto px-6',
   props.fluid ? '' : 'max-w-7xl',
-  props.fullHeight ? 'flex flex-col min-h-0 overflow-hidden py-4' : 'overflow-y-auto py-6',
+  props.fullHeight ? 'flex flex-col min-h-0 overflow-hidden py-4' : 'overflow-y-auto [scrollbar-gutter:stable] py-6',
 ]);
 </script>

@@ -125,10 +125,15 @@ test.describe('Todos Direct Editing, Update-Bubbles & List Status Filter', () =>
       .first()
     await expect(inProgressCol.locator('[data-todo-card-id="todo-3"]')).toHaveCount(1)
 
-    // 2. Board card TodoLabelsPopover adds a GitLab label and toggles a local tag on todo-2
+    // 2. TodoDetailDialog View mode TodoLabelsPopover adds a GitLab label and toggles a local tag on todo-2
     const boardCard2 = page.locator('[data-todo-card-id="todo-2"]')
+    await expect(boardCard2.getByRole('button', { name: 'Labels bearbeiten' })).toHaveCount(0)
+    await boardCard2.getByText('Reporting-Export als CSV beschleunigen').click()
+    const detailDialog2 = page.getByRole('dialog', { name: 'Todo', exact: true })
+    await expect(detailDialog2).toBeVisible()
+
     await clearMockCalls(page)
-    await boardCard2.getByRole('button', { name: 'Labels bearbeiten' }).click()
+    await detailDialog2.getByRole('button', { name: 'Labels bearbeiten' }).first().click()
 
     const labelSearch = page.getByPlaceholder('Label suchen oder hinzufügen...')
     await expect(labelSearch).toBeVisible()
@@ -157,6 +162,8 @@ test.describe('Todos Direct Editing, Update-Bubbles & List Status Filter', () =>
 
     await page.keyboard.press('Escape')
     await expect(labelSearch).toBeHidden()
+    await detailDialog2.getByRole('button', { name: 'Schließen', exact: true }).last().click()
+    await expect(detailDialog2).toBeHidden()
     await expect(boardCard2).toContainText('bug')
     await expect(boardCard2).toContainText('Frontend')
 

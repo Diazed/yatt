@@ -1,5 +1,5 @@
 <template>
-  <aside class="w-full md:w-72 shrink-0 bg-surface-variant/25 border-t md:border-t-0 md:border-l border-border/80 p-5 md:overflow-y-auto space-y-4">
+  <aside class="w-full md:w-80 shrink-0 bg-surface-variant/25 border-t md:border-t-0 md:border-l border-border/80 p-5 md:overflow-y-auto space-y-3.5">
     <template v-if="!isEditing && currentTodo">
       <TodoMetaReadOnly
         :todo="currentTodo"
@@ -12,8 +12,16 @@
       <TodoTimeTrackingPanel
         :estimate-input="estimateInput"
         :todo="currentTodo"
+        readonly
         @update:estimate-input="$emit('update:estimateInput', $event)"
       />
+      <div
+        v-if="createdLabel"
+        class="pt-1 px-1 flex items-center justify-between text-[11px] text-text-muted/65"
+      >
+        <span>Erstellt</span>
+        <span class="font-mono">{{ createdLabel }}</span>
+      </div>
     </template>
     <template v-else>
       <TodoMetaFields
@@ -48,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import YattTagSelect from '../../../tag/select/components/YattTagSelect.vue'
 import TodoMetaFields from './TodoMetaFields.vue'
 import TodoMetaReadOnly from './TodoMetaReadOnly.vue'
@@ -56,7 +65,7 @@ import type { TodoDto, TodoPriority, TodoStatus } from '../../api'
 import type { Project } from '../../../project/api'
 import type { Activity } from '../../../activity/api'
 
-defineProps<{
+const props = defineProps<{
   isEditing: boolean
   currentTodo: TodoDto | null
   availableStatuses: TodoStatus[]
@@ -82,4 +91,16 @@ defineEmits<{
   (e: 'change-status', statusId: string): void
   (e: 'todo-updated', todo: TodoDto): void
 }>()
+
+const createdLabel = computed(() => {
+  const raw = props.currentTodo?.created_at
+  if (!raw) return ''
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) return raw.slice(0, 10)
+  return new Intl.DateTimeFormat('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date)
+})
 </script>
